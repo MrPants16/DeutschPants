@@ -8,14 +8,6 @@
         "app.py"
       ],
       "port": 5000
-    },
-    {
-      "name": "flask-testdb",
-      "runtimeExecutable": ".venv/Scripts/python.exe",
-      "runtimeArgs": [
-        "C:/Users/ryguy/AppData/Local/Temp/claude/s/049117695153/scratchpad/test_server.py"
-      ],
-      "port": 5000
     }
   ]
 }
