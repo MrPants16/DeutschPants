@@ -180,6 +180,10 @@ def migrate():
         seedContent()
         markDone("seed_content_a2_b2")
 
+    # 6. Optional email on accounts (you still log in with your username).
+    #    Not unique: nobody can find out whether an email already has an account.
+    addColumn("users", "email", "VARCHAR(254) CHARACTER SET utf8mb4 NULL AFTER username")
+
 
 def seedContent():
     import content_seed as c

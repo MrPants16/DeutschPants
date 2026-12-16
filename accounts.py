@@ -1,7 +1,8 @@
 """Accounts: sign up, log in/out, the Konto (account) actions, and the security around them.
 
-What is stored about a user: username, password hash, created date, and their own
-progress/answers/settings. No email, no IP history, no last-login time.
+What is stored about a user: username, password hash, created date, an email address
+if they gave one (optional; you always log in with your username), and their own
+progress/answers/settings. No IP history, no last-login time.
 
 Security in short:
   - Passwords are hashed with scrypt (werkzeug); the password itself is never stored or logged.
@@ -34,6 +35,8 @@ bp = Blueprint("accounts", __name__)
 
 USERNAME_PATTERN = re.compile(r"[a-z0-9_.-]{3,30}")
 RESERVED_USERNAMES = {"admin", "administrator", "root", "guest", "gast", "system", "deutschpants"}
+EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")  # a simple sanity check, not full RFC 5322
+EMAIL_MAX = 254
 PASSWORD_MIN = 10
 PASSWORD_MAX = 128  # long enough for any passphrase; stops huge inputs slowing scrypt down
 
@@ -186,6 +189,17 @@ def usernameProblem(username: str) -> str | None:
     return None
 
 
+def emailProblem(email: str) -> str | None:
+    """None if the (optional) email is fine. An empty email is fine."""
+    if not email:
+        return None
+    if len(email) > EMAIL_MAX:
+        return f"Your email can be at most {EMAIL_MAX} characters."
+    if not EMAIL_PATTERN.fullmatch(email):
+        return "That doesn't look like an email address. Check it, or leave it empty."
+    return None
+
+
 def passwordProblem(username: str, password: str, repeat: str) -> str | None:
     if len(password) < PASSWORD_MIN:
         return f"Your password needs at least {PASSWORD_MIN} characters."
@@ -214,21 +228,23 @@ def checkPassword(user_row: dict | None, password: str) -> bool:
 def register():
     if g.user:
         return redirect(url_for("index"))
-    error, username = None, ""
+    error, username, email = None, "", ""
     if request.method == "POST":
         username = normalizeUsername(request.form.get("username", ""))
+        email = (request.form.get("email", "") or "").strip()
         password = request.form.get("password", "")
         repeat = request.form.get("password2", "")
         purgeOldAttempts()
         if countAttempts("register", SIGNUP_WINDOW, by_ip=True) >= SIGNUPS_PER_IP:
             error = "Too many new accounts from your network. Please try again in an hour."
         else:
-            error = usernameProblem(username) or passwordProblem(username, password, repeat)
+            error = (usernameProblem(username) or emailProblem(email)
+                     or passwordProblem(username, password, repeat))
         if error is None:
             try:
                 new_id, _ = execute(
-                    "INSERT INTO users (username, password_hash, created_at) VALUES (%s, %s, %s)",
-                    (username, generate_password_hash(password), utcNow()),
+                    "INSERT INTO users (username, email, password_hash, created_at) VALUES (%s, %s, %s, %s)",
+                    (username, email or None, generate_password_hash(password), utcNow()),
                 )
             except pymysql.err.IntegrityError:
                 error = "That username is taken. Please pick another one."
@@ -239,8 +255,8 @@ def register():
                 startSession(user)
                 flash("Willkommen! Your account is ready.", "good")
                 return redirect(url_for("index"))
-    return render_template("register.html", error=error, username=username,
-                           password_min=PASSWORD_MIN, password_max=PASSWORD_MAX), (400 if error else 200)
+    return render_template("register.html", error=error, username=username, email=email,
+                           email_max=EMAIL_MAX, password_min=PASSWORD_MIN, password_max=PASSWORD_MAX), (400 if error else 200)
 
 
 @bp.route("/login", methods=["GET", "POST"])
@@ -313,9 +329,10 @@ def change_password():
 def export_data():
     """Everything stored about you, as a JSON download."""
     uid = g.user["id"]
-    user = query_one("SELECT username, created_at FROM users WHERE id = %s", (uid,))
+    user = query_one("SELECT username, email, created_at FROM users WHERE id = %s", (uid,))
     data = {
-        "account": {"username": user["username"], "created_at_utc": str(user["created_at"])},
+        "account": {"username": user["username"], "email": user["email"],
+                    "created_at_utc": str(user["created_at"])},
         "settings": {r["name"]: r["value"] for r in
                      query("SELECT name, value FROM user_settings WHERE user_id = %s", (uid,))},
         "progress": query("SELECT quiz, card_id, confidence FROM user_progress WHERE user_id = %s "

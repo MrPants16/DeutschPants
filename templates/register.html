@@ -11,7 +11,7 @@
         <h2>Registrieren <span class="en">(Sign up)</span></h2>
         <p class="auth-intro">
             Create a free account to save your progress: your confidence for every card, your answers,
-            your daily streak and your settings. All you need is a username and a password.
+            your daily streak and your settings. All you need is a username and a password; an email is optional.
         </p>
 
         {% if error %}<p class="auth-error" role="alert">{{ error }}</p>{% endif %}
@@ -24,6 +24,11 @@
                    minlength="3" maxlength="30" pattern="[A-Za-z0-9_.\-]{3,30}"
                    autocomplete="username" autocapitalize="none" spellcheck="false" autofocus>
             <p class="hint">3–30 characters: letters a–z, numbers, and _ . - (no spaces). Not case sensitive.</p>
+
+            <label for="email">E-Mail <span class="en">(Email, optional)</span></label>
+            <input id="email" name="email" type="email" value="{{ email }}" maxlength="{{ email_max }}"
+                   autocomplete="email" autocapitalize="none" spellcheck="false">
+            <p class="hint">You can leave this empty. You always log in with your username, not your email.</p>
 
             <label for="password">Passwort <span class="en">(Password)</span></label>
             <input id="password" name="password" type="password" required
@@ -46,8 +51,8 @@
             <summary>Datenschutz <span class="en">(Privacy)</span>: what we store</summary>
             <ul>
                 <li><b>Stored:</b> your username, a secure hash of your password (never the password itself),
-                    the date you signed up, and your own progress, answers and settings.</li>
-                <li><b>Not stored:</b> no email, no real name, no IP address history, no tracking or ads.
+                    the date you signed up, your email if you give one, and your own progress, answers and settings.</li>
+                <li><b>Not stored:</b> no real name, no IP address history, no tracking or ads.
                     The only cookie keeps you logged in.</li>
                 <li><b>Failed logins:</b> to stop password guessing, failed attempts are counted with a scrambled
                     (hashed) version of your IP address and deleted after 24 hours.</li>
