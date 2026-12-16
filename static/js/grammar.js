@@ -1,9 +1,21 @@
 // Grammatik page: switch levels (A1 / A2 / B1) on and off.
-// Which levels are hidden is remembered in this browser only.
+// Logged in: the page starts with the levels from your Einstellungen every visit; toggling
+// changes what you see now, but not your settings.
+// Guests: which levels are hidden is remembered in this browser only.
 
 const HIDDEN_KEY = "grammar-hidden-levels";
 
+const levelFilter = document.getElementById("level-filter");
+const allLevels = [...levelFilter.querySelectorAll("button[data-level]")].map((b) => b.dataset.level);
+const profileLevels = levelFilter.dataset.profileLevels;  // undefined for guests
+
+// Logged-in users: hidden levels kept in memory, starting from the profile's levels
+let sessionHidden = profileLevels === undefined
+    ? null
+    : allLevels.filter((level) => !profileLevels.split(",").includes(level));
+
 function loadHidden() {
+    if (sessionHidden !== null) return sessionHidden;
     try {
         return JSON.parse(localStorage.getItem(HIDDEN_KEY)) || [];
     } catch {
@@ -12,6 +24,10 @@ function loadHidden() {
 }
 
 function saveHidden(hidden) {
+    if (sessionHidden !== null) {
+        sessionHidden = hidden;
+        return;
+    }
     try {
         localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden));
     } catch {

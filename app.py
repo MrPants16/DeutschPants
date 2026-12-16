@@ -564,7 +564,13 @@ def grammarRules():
 def grammar():
     groups = [(name, [GRAMMAR_RULES[slug] for slug, _, _ in rules]) for name, rules in GRAMMAR_GROUPS]
     used = {rule["level"] for rule in GRAMMAR_RULES.values()}  # no buttons for levels without rules yet
-    return render_template("grammar.html", groups=groups, levels=[lvl for lvl in LEVELS if lvl in used])
+    levels: list[str] = [lvl for lvl in LEVELS if lvl in used]
+    # Logged in: start with the levels from Einstellungen (all of them if none of those have rules yet).
+    # Guests: None, so grammar.js uses the filter remembered in their browser.
+    profileLevels: list[str] | None = None
+    if currentUserId() is not None:
+        profileLevels = [lvl for lvl in activeLevels() if lvl in levels] or levels
+    return render_template("grammar.html", groups=groups, levels=levels, profile_levels=profileLevels)
 
 
 @app.route("/api/translator", methods=["POST"])
