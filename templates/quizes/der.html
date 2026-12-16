@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% from "partials/grammar_sheet.html" import grammar_sheet with context %}
+
+{% block title %}Der Die Das | DeutschPants{% endblock %}
+
+{% block css %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/cards.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/der.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/grammar.css') }}">
+{% endblock %}
+
+{% block main %}
+    <h2 class="page-title">Der, Die oder Das?</h2>
+
+    <div class="cards">
+        {% if word %}
+            <div class="card" id="card" data-id="{{ word.id }}" data-next-url="{{ url_for('next_der') }}">
+                <p class="card-front" id="card-front">{{ word.word }}</p>
+
+                <div class="articles" id="articles">
+                    {% for article in ["der", "die", "das"] %}
+                        <button class="article-btn" data-article="{{ article }}" onclick="guessArticle(this)">{{ article|capitalize }}</button>
+                    {% endfor %}
+                </div>
+
+                <div class="feedback" id="feedback" hidden>
+                    <button class="next-btn" onclick="loadNextCard()">Next</button>
+                    <p class="feedback-text" id="feedback-text"></p>
+                    <p class="feedback-english" id="feedback-english"></p>
+                </div>
+
+                <p class="confidence">Confidence: <span id="card-confidence">{{ word.confidence }}</span></p>
+            </div>
+        {% else %}
+            <p class="page-title">No der/die/das words yet.</p>
+        {% endif %}
+    </div>
+
+    <section class="cheat-sheet">
+        <h3 class="cheat-title">Spickzettel</h3>
+        <div class="cheat-columns">
+            <div class="cheat-col cheat-der">
+                <h4>der <span>masculine</span></h4>
+                <dl>
+                    <dt>-er <small>(a person doing something)</small></dt>
+                    <dd>der Lehrer, der Fahrer</dd>
+                    <dt>-ling</dt>
+                    <dd>der Frühling</dd>
+                    <dt>-ismus / -ist / -or</dt>
+                    <dd>der Tourismus, der Motor</dd>
+                    <dt>Days, months, seasons</dt>
+                    <dd>der Montag, der Januar, der Herbst</dd>
+                    <dt>Weather</dt>
+                    <dd>der Regen, der Schnee, der Wind</dd>
+                </dl>
+            </div>
+
+            <div class="cheat-col cheat-die">
+                <h4>die <span>feminine</span></h4>
+                <dl>
+                    <dt>-ung</dt>
+                    <dd>die Zeitung, die Wohnung, die Übung</dd>
+                    <dt>-heit / -keit</dt>
+                    <dd>die Freiheit, die Möglichkeit, die Wahrheit</dd>
+                    <dt>-schaft</dt>
+                    <dd>die Freundschaft, die Wirtschaft</dd>
+                    <dt>-tion / -sion</dt>
+                    <dd>die Information</dd>
+                    <dt>-ität</dt>
+                    <dd>die Universität</dd>
+                    <dt>-ei</dt>
+                    <dd>die Bäckerei</dd>
+                    <dt>-in <small>(female person)</small></dt>
+                    <dd>die Lehrerin, die Fahrerin</dd>
+                    <dt>-e <small>(most nouns)</small></dt>
+                    <dd>die Katze, die Straße</dd>
+                </dl>
+            </div>
+
+            <div class="cheat-col cheat-das">
+                <h4>das <span>neuter</span></h4>
+                <dl>
+                    <dt>-chen / -lein</dt>
+                    <dd>das Mädchen, das Kätzchen, das Büchlein</dd>
+                    <dt>-ment</dt>
+                    <dd>das Dokument, das Experiment</dd>
+                    <dt>-um</dt>
+                    <dd>das Museum</dd>
+                    <dt>Verbs as nouns</dt>
+                    <dd>das Essen, das Leben</dd>
+                </dl>
+            </div>
+        </div>
+    </section>
+
+    {{ grammar_sheet(["adjective_endings", "kein_nicht"], level=word.level if word else none) }}
+{% endblock %}
+
+{% block js %}
+    <script src="{{ url_for('static', filename='js/cards.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/der.js') }}"></script>
+{% endblock %}

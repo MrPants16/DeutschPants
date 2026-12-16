@@ -1,0 +1,225 @@
+/* Styles only for the Alle Wörter page */
+.page-title {
+    text-align: center;
+}
+
+/* Space above the second table's heading */
+.section-title {
+    margin-top: 2.5rem;
+}
+
+/* der / die / das shown in flag colours */
+.article-tag {
+    display: inline-block;
+    min-width: 2.5rem;
+    text-align: center;
+    padding: 0.1rem 0.5rem;
+    border-radius: 4px;
+    font-weight: bold;
+    font-size: 0.85rem;
+}
+
+.article-der { background: var(--white); color: var(--black); }
+.article-die { background: var(--red); color: var(--white); }
+.article-das { background: var(--gold); color: var(--black); }
+
+.words-table {
+    width: 100%;
+    max-width: 800px;
+    margin: 0 auto;
+    border-collapse: collapse;
+    background: var(--panel);
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: var(--shadow-panel);
+}
+
+.words-table th,
+.words-table td {
+    padding: 0.6rem 0.9rem;
+    text-align: left;
+}
+
+.words-table thead {
+    background: var(--red);
+}
+
+.words-table th {
+    color: var(--white);
+    text-transform: uppercase;
+    font-size: 0.8rem;
+    letter-spacing: 0.05em;
+}
+
+.words-table tbody tr:nth-child(even) {
+    background: var(--panel-stripe);
+}
+
+.words-table tbody tr:hover {
+    background: var(--panel-hover);
+}
+
+.words-table td:first-child {
+    color: var(--text-muted);
+    width: 3rem;
+}
+
+/* Confidence shown as a small gold bar plus the number */
+.confidence-bar {
+    display: inline-block;
+    width: 80px;
+    height: 8px;
+    background: var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    vertical-align: middle;
+    margin-right: 0.5rem;
+}
+
+.confidence-fill {
+    height: 100%;
+    background: var(--gold);
+}
+
+.confidence-value {
+    font-variant-numeric: tabular-nums;
+}
+
+.words-table td:has(.confidence-bar) {
+    white-space: nowrap;
+}
+
+/* Tables with several confidence columns: wider table, smaller bars */
+.words-table.compact {
+    max-width: 1200px;
+}
+
+.words-table.compact .confidence-bar {
+    width: 36px;
+    margin-right: 0.3rem;
+}
+
+.words-table.compact th,
+.words-table.compact td {
+    padding: 0.55rem 0.6rem;
+}
+
+.plural-cell {
+    color: var(--text-soft);
+}
+
+/* Case Sentences table: the phrase to identify, and a coloured tag per case */
+.case-phrase {
+    color: var(--gold);
+}
+
+.case-tag {
+    display: inline-block;
+    padding: 0.1rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.case-nominativ { background: var(--white); color: var(--black); }
+.case-akkusativ { background: var(--red); color: var(--white); }
+.case-dativ { background: var(--gold); color: var(--black); }
+.case-genitiv { background: var(--panel-hover); color: var(--white); border: 1px solid var(--border-light); }
+
+.date-added {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    white-space: nowrap;
+}
+
+/* Show more / Show less under each table */
+.show-more-btn {
+    display: block;
+    margin: 0.75rem auto 0;
+    padding: 0.45rem 1.2rem;
+    background: var(--panel);
+    color: var(--gold);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.show-more-btn:hover {
+    background: var(--gold);
+    color: var(--black);
+    border-color: var(--gold);
+}
+
+/* ===== Level tags + filter ===== */
+.level-tag {
+    display: inline-block;
+    padding: 0.05rem 0.4rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: bold;
+    border: 1px solid transparent;
+}
+
+.level-a1 { background: var(--white); color: var(--black); }
+.level-a2 { background: var(--gold); color: var(--black); }
+.level-b1 { background: var(--red); color: var(--white); }
+.level-b2 { background: var(--black); color: var(--gold); border-color: var(--gold); }
+
+.level-filter {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+    margin: 0 0 1rem;
+}
+
+.level-filter button {
+    font-size: 0.9rem;
+    padding: 0.3rem 0.9rem;
+    cursor: pointer;
+}
+
+.level-filter button.off {
+    opacity: 0.3;
+}
+
+.page-intro {
+    max-width: 700px;
+    margin: 0 auto 1rem;
+    text-align: center;
+    color: var(--text-soft);
+    line-height: 1.5;
+}
+
+.page-intro a {
+    color: var(--gold);
+}
+
+.empty-note {
+    text-align: center;
+    color: var(--text-muted);
+}
+
+.words-table td.soft {
+    color: var(--text-soft);
+}
+
+/* ===== Your confidence per quiz ===== */
+.words-table th.score-head {
+    font-size: 0.7rem;
+    white-space: nowrap;
+}
+
+.words-table td.score {
+    white-space: nowrap;
+}
+
+.words-table td.score.unseen {
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.confidence-fill.low { background: var(--red); }
+.confidence-fill.mid { background: var(--gold); }
+.confidence-fill.high { background: var(--green); }

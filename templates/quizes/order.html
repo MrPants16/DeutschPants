@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "partials/grammar_sheet.html" import grammar_sheet with context %}
+
+{% block title %}Satzbau | DeutschPants{% endblock %}
+
+{% block css %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/cards.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/order.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/grammar.css') }}">
+{% endblock %}
+
+{% block main %}
+    <h2 class="page-title">Satzbau</h2>
+
+    <div class="cards">
+        {% if word %}
+            <div class="card" id="card" data-id="{{ word.id }}" data-next-url="{{ url_for('next_order') }}">
+                <p class="card-front order-front" id="card-front">{{ word.english }}</p>
+
+                {# Words you've placed, in order. Click one to put it back. #}
+                <div class="tile-answer" id="tile-answer"></div>
+                {# Shuffled words to choose from #}
+                <div class="tile-pool" id="tile-pool">
+                    {% for tile in word.tiles %}
+                        <button type="button" class="tile">{{ tile }}</button>
+                    {% endfor %}
+                </div>
+
+                <div class="order-actions" id="order-actions">
+                    <button type="button" class="order-reset-btn" onclick="resetTiles()">Reset</button>
+                    <button type="button" class="order-check-btn" id="check-btn" onclick="checkOrder()">Check</button>
+                </div>
+
+                <div class="feedback" id="feedback" hidden>
+                    <button class="next-btn" id="next-btn" onclick="loadNextCard()">Next</button>
+                    <p class="feedback-text" id="feedback-text"></p>
+                    <p class="feedback-english" id="feedback-german"></p>
+                </div>
+
+                <p class="confidence">Confidence: <span id="card-confidence">{{ word.confidence }}</span></p>
+            </div>
+        {% else %}
+            <p class="page-title">No sentences with 3 or more words yet.</p>
+        {% endif %}
+    </div>
+
+    <section class="cheat-sheet">
+        <h3 class="cheat-title">Spickzettel</h3>
+        <div class="cheat-box">
+            <ul class="cheat-list">
+                <li>The <b>verb is the 2nd thing</b> in a statement: <i>Ich <b>trinke</b> Tee.</i> &rarr; <i>Morgens <b>trinke</b> ich Tee.</i></li>
+                <li><b>Yes/no questions</b> start with the verb: <i><b>Hast</b> du morgen Zeit?</i></li>
+                <li><b>W-questions</b>: question word, then verb: <i>Wo <b>ist</b> der Bahnhof?</i></li>
+                <li><b>Separable verbs</b> send their prefix to the end: <i>Ich stehe um sieben Uhr <b>auf</b>.</i></li>
+                <li>A second verb (e.g. after <i>möchte</i>, <i>kann</i>) goes to the <b>end</b>: <i>Ich möchte ein Zimmer <b>buchen</b>.</i></li>
+                <li>Typical order after the verb: <b>time &rarr; manner &rarr; place</b>: <i>Ich gehe heute Abend ins Kino.</i></li>
+            </ul>
+        </div>
+    </section>
+
+    {{ grammar_sheet(["word_order", "separable_verbs", "weil_denn", "connectors", "participles", "relative_clauses"], level=word.level if word else none) }}
+{% endblock %}
+
+{% block js %}
+    <script src="{{ url_for('static', filename='js/cards.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/order.js') }}"></script>
+{% endblock %}

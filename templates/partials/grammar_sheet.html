@@ -1,0 +1,37 @@
+{#
+  Grammar cheat sheet: some rules from partials/grammar/, each folding open/closed.
+  Use on any page, e.g. under a quiz:
+
+    {% from "partials/grammar_sheet.html" import grammar_sheet with context %}
+    {{ grammar_sheet(["word_order", "weil_denn"], level=word.level if word else none) }}
+
+  level = the level of the card on screen: rules at that level and below are shown, and
+  the ones at exactly that level open first (sheetRules in app.py). When a new card loads,
+  cards.js calls updateGrammarSheets(level) (base.js) to do the same in the browser.
+  Without a level, it shows the levels picked in Einstellungen.
+
+  Needs css/cards.css and css/grammar.css on the page. Titles and levels come
+  from GRAMMAR_RULES in app.py. Every rule is listed on the Grammatik page.
+#}
+{% macro grammar_sheet(slugs, title="Spickzettel: Grammatik", level=none) %}
+{% set rules = sheet_rules(slugs, level) %}
+<section class="cheat-sheet grammar-sheet" data-levels="{{ all_levels|join(',') }}"
+         data-user-levels="{{ user_levels()|join(',') }}" data-current="{{ level }}"
+         {{ "hidden" if not rules|selectattr("shown")|list }}>
+    <h3 class="cheat-title">{{ title }}
+        <span class="sheet-level level-tag level-{{ (level or '')|lower }}" title="Rules up to this card's level" {{ "hidden" if not level }}>{{ "bis " ~ level if level }}</span>
+    </h3>
+    <div class="cheat-box">
+        {% for rule in rules %}
+            <details class="sound-section rule{{ ' rule-current' if rule.current }}" data-level="{{ rule.level }}"
+                     {{ "hidden" if not rule.shown }} {{ "open" if rule.current }}>
+                <summary>{{ rule.title }} <span class="level-tag level-{{ rule.level|lower }}">{{ rule.level }}</span></summary>
+                <div class="rule-body">
+                    {% include "partials/grammar/" ~ rule.slug ~ ".html" %}
+                </div>
+            </details>
+        {% endfor %}
+        <p class="rule-more"><a href="{{ url_for('grammar') }}">Alle Grammatikregeln &rarr;</a></p>
+    </div>
+</section>
+{% endmacro %}

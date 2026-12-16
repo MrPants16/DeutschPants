@@ -1,0 +1,198 @@
+/* Styles only for the translate quiz (shared card styles are in cards.css) */
+
+/* Sentences are long, so a slightly wider card and smaller front text */
+.cards {
+    max-width: 440px;
+}
+
+.card-front.translate-front {
+    font-size: 1.6rem;
+}
+
+.translate-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 100%;
+}
+
+.translate-input {
+    padding: 0.6rem 0.7rem;
+    font-size: 1rem;
+    border: 2px solid var(--border-light);
+    border-radius: 6px;
+    background: var(--white);
+    color: var(--dark);
+}
+
+.translate-input:focus {
+    outline: none;
+    border-color: var(--dark);
+}
+
+/* After checking: green if right, red if wrong */
+.translate-input.right {
+    border-color: var(--green);
+}
+
+.translate-input.wrong {
+    border-color: var(--red);
+}
+
+.translate-check-btn {
+    align-self: center;
+    padding: 0.5rem 1.4rem;
+    border: none;
+    border-radius: 6px;
+    background: var(--dark);
+    color: var(--gold);
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.translate-check-btn:hover:not(:disabled) {
+    background: var(--red);
+    color: var(--white);
+}
+
+.translate-check-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+/* Zahlen: "Zahl" / "Uhrzeit" label and a big number */
+.card p.case-kind {
+    padding: 0.15rem 0.7rem;
+    border-radius: 999px;
+    background: var(--dark);
+    color: var(--gold);
+    font-size: 0.8rem;
+    font-weight: bold;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.card-front.number-front {
+    font-size: 2.6rem;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Two tables in one cheat sheet need a gap between them */
+.cheat-box .table-wrap + .table-wrap {
+    margin-top: 1rem;
+}
+
+/* Hören: play buttons and the "no German voice" warning */
+.listen-buttons {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.listen-btn {
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--dark);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--dark);
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.listen-btn:hover {
+    background: var(--dark);
+    color: var(--gold);
+}
+
+/* Skip sits on the right, away from the play buttons */
+.listen-btn.skip-btn {
+    margin-left: auto;
+    opacity: 0.7;
+}
+
+.listen-btn.skip-btn:hover {
+    opacity: 1;
+}
+
+.card p.listen-warning {
+    font-size: 0.8rem;
+    color: var(--red);
+}
+
+/* Small gap between the Check button and the Next button below it */
+.translate-form + .feedback {
+    margin-top: 0.5rem;
+}
+
+/* Umlaut keybinds cheat sheet: Linux | Windows side by side */
+.keybind-columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    max-width: 760px;
+    margin: 0 auto;
+}
+
+.keybind-col {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--gold);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    box-shadow: var(--shadow-panel);
+}
+
+.keybind-col h4 {
+    margin: 0 0 0.5rem;
+    font-size: 1.3rem;
+    color: var(--gold);
+}
+
+.keybind-how {
+    margin: 0 0 0.75rem;
+    color: var(--text-soft);
+    line-height: 1.8;
+}
+
+kbd {
+    display: inline-block;
+    padding: 0.05rem 0.45rem;
+    border: 1px solid var(--border-light);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    background: var(--panel-hover);
+    color: var(--white);
+    font-family: inherit;
+    font-size: 0.85rem;
+}
+
+.keybind-table {
+    border-collapse: collapse;
+}
+
+.keybind-table td {
+    padding: 0.3rem 0.6rem 0.3rem 0;
+}
+
+.keybind-table td.char {
+    font-size: 1.3rem;
+    font-weight: bold;
+    color: var(--white);
+    padding-right: 0.4rem;
+}
+
+/* Gap between the lowercase and capital column pairs */
+.keybind-table td:nth-child(2) {
+    padding-right: 1.5rem;
+}
+
+.keybind-table code {
+    color: var(--gold);
+    font-size: 0.95rem;
+}
+
+/* Stack Linux and Windows on narrow screens */
+@media (max-width: 700px) {
+    .keybind-columns {
+        grid-template-columns: 1fr;
+    }
+}

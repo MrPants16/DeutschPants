@@ -1,0 +1,459 @@
+/* Heute lernen, Fortschritt and Einstellungen pages */
+
+.page-title {
+    text-align: center;
+}
+
+.hint {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+}
+
+/* ===== Big number cards (streak, today) ===== */
+.stat-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.stat-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.3rem;
+    min-width: 170px;
+    padding: 1rem 1.25rem;
+    background: var(--card-bg);
+    color: var(--dark);
+    border-radius: 10px;
+    border-top: 6px solid var(--gold);
+    box-shadow: var(--shadow);
+    text-decoration: none;
+}
+
+.stat-card.link:hover {
+    border-top-color: var(--red);
+}
+
+.stat-value {
+    font-size: 2rem;
+    font-weight: bold;
+}
+
+.stat-label {
+    font-size: 0.85rem;
+    color: var(--text-muted-dark);
+}
+
+.goal-bar {
+    width: 120px;
+    height: 8px;
+    background: var(--border-light);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.goal-bar span {
+    display: block;
+    height: 100%;
+    background: var(--green);
+}
+
+.notice {
+    max-width: 520px;
+    margin: 0 auto 1rem;
+    padding: 0.6rem 1rem;
+    text-align: center;
+    border-radius: 8px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+}
+
+.notice.good {
+    border-color: var(--green);
+    color: var(--white);
+}
+
+/* ===== Heute lernen buttons ===== */
+.action-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    max-width: 520px;
+    margin: 0 auto;
+}
+
+.action-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 1rem 1.25rem;
+    background: var(--panel);
+    color: var(--white);
+    border: 1px solid var(--border);
+    border-left: 6px solid var(--border-light);
+    border-radius: 8px;
+    text-decoration: none;
+    box-shadow: var(--shadow-panel);
+    transition: transform 0.15s;
+}
+
+.action-card:hover {
+    transform: translateX(4px);
+    border-left-color: var(--gold);
+}
+
+.action-card.main {
+    background: var(--card-bg);
+    color: var(--dark);
+    border-left-color: var(--red);
+}
+
+.action-title {
+    font-size: 1.15rem;
+    font-weight: bold;
+}
+
+.action-desc {
+    font-size: 0.85rem;
+    opacity: 0.75;
+}
+
+/* ===== Panels (progress sections, settings) ===== */
+.panel {
+    max-width: 760px;
+    margin: 0 auto 1.25rem;
+    padding: 1rem 1.25rem;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--gold);
+    border-radius: 8px;
+    box-shadow: var(--shadow-panel);
+}
+
+.panel h3 {
+    margin: 0 0 0.75rem;
+}
+
+/* ===== Last 14 days chart ===== */
+.day-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.35rem;
+    height: 160px;
+}
+
+.day {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    height: 100%;
+    gap: 0.2rem;
+}
+
+.day-count {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+}
+
+/* The whole bar is all answers (red = wrong); the gold part from the bottom is right answers */
+.day-bar {
+    position: relative;
+    width: 100%;
+    max-width: 28px;
+    background: var(--red);
+    border-radius: 3px 3px 0 0;
+    min-height: 2px;
+    overflow: hidden;
+}
+
+.day-right {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    background: var(--gold);
+}
+
+.day-label {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+}
+
+/* Percent right that day, under the date (blank on days with no answers) */
+.day-pct {
+    font-size: 0.65rem;
+    font-weight: bold;
+    color: var(--gold);
+    min-height: 1em;
+    white-space: nowrap;
+}
+
+.key {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    margin: 0 0.2rem 0 0.6rem;
+    vertical-align: middle;
+}
+
+.key.gold { background: var(--gold); }
+.key.red { background: var(--red); }
+
+/* ===== Tables ===== */
+.stat-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+}
+
+.stat-table th,
+.stat-table td {
+    padding: 0.45rem 0.6rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+.stat-table th {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.stat-table a {
+    color: var(--gold);
+}
+
+.stat-table td.weak {
+    color: var(--red-light);
+    font-weight: bold;
+}
+
+.bar-cell {
+    width: 40%;
+}
+
+.pct-bar {
+    display: block;
+    height: 8px;
+    background: var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.pct-bar span {
+    display: block;
+    height: 100%;
+    background: var(--gold);
+}
+
+/* ===== Settings ===== */
+.settings {
+    max-width: 760px;
+    margin: 0 auto;
+}
+
+.setting {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+}
+
+.setting-text p {
+    margin: 0;
+    color: var(--text-soft);
+    font-size: 0.9rem;
+}
+
+.setting-text b {
+    color: var(--white);
+}
+
+/* On/off switch built from a checkbox */
+.switch {
+    position: relative;
+    flex-shrink: 0;
+    width: 56px;
+    height: 30px;
+}
+
+.switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.slider {
+    position: absolute;
+    inset: 0;
+    background: var(--border);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.slider::before {
+    content: "";
+    position: absolute;
+    left: 4px;
+    top: 4px;
+    width: 22px;
+    height: 22px;
+    background: var(--white);
+    border-radius: 50%;
+    transition: transform 0.2s;
+}
+
+.switch input:checked + .slider {
+    background: var(--green);
+}
+
+.switch input:checked + .slider::before {
+    transform: translateX(26px);
+}
+
+.switch input:focus-visible + .slider {
+    outline: 2px solid var(--gold);
+}
+
+.level-picks {
+    display: flex;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+.level-pick input {
+    display: none;
+}
+
+.level-pick span {
+    display: inline-block;
+    padding: 0.4rem 0.8rem;
+    border: 1px solid var(--border-light);
+    border-radius: 6px;
+    color: var(--text-muted);
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.level-pick input:checked + span {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: var(--black);
+}
+
+.goal-input {
+    width: 5rem;
+    flex-shrink: 0;
+    padding: 0.4rem 0.5rem;
+    font-size: 1rem;
+    border-radius: 6px;
+    border: 1px solid var(--border-light);
+    background: var(--panel-hover);
+    color: var(--white);
+}
+
+.save-status {
+    min-height: 1.2rem;
+    text-align: center;
+    font-size: 0.9rem;
+}
+
+.save-status.good { color: var(--green); }
+.save-status.bad { color: var(--red-light); }
+
+@media (max-width: 600px) {
+    .setting {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+
+/* ===== Konto (account) section of Einstellungen ===== */
+.section-gap {
+    margin-top: 2.5rem;
+}
+
+.page-title .en,
+.account-form .en,
+.setting .en {
+    font-weight: normal;
+    color: var(--text-muted);
+    font-size: 0.85em;
+}
+
+.account-form {
+    display: block;
+}
+
+.account-form h3 {
+    margin: 0 0 0.3rem;
+}
+
+.account-form p {
+    margin: 0 0 0.75rem;
+    color: var(--text-soft);
+}
+
+.account-form form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    max-width: 420px;
+}
+
+.account-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-size: 0.9rem;
+    font-weight: bold;
+}
+
+.account-form input[type="password"] {
+    padding: 0.5rem 0.7rem;
+    font-size: 1rem;
+    border-radius: 6px;
+    border: 1px solid var(--border-light);
+    background: var(--white);
+    color: var(--dark);
+}
+
+.account-btn {
+    display: inline-block;
+    align-self: flex-start;
+    padding: 0.5rem 1.1rem;
+    background: var(--gold);
+    color: var(--black);
+    border: none;
+    border-radius: 999px;
+    font-weight: bold;
+    font-size: 0.95rem;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.account-btn .en {
+    color: var(--dark);
+}
+
+.account-form.danger {
+    border-left: 4px solid var(--red);
+}
+
+.account-btn.danger-btn {
+    background: var(--red);
+    color: var(--white);
+}
+
+.account-btn.danger-btn .en {
+    color: var(--white);
+}

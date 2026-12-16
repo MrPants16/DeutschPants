@@ -1,0 +1,1429 @@
+import os, random, re, deepl
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from dotenv import load_dotenv
+
+from flask import Flask, jsonify, redirect, render_template, request, session, url_for
+
+from db import execute, init_db, query, query_one
+import german
+
+load_dotenv()
+init_db()
+
+import accounts  # noqa: E402  (needs the tables from init_db)
+from accounts import currentUserId  # noqa: E402
+
+app = Flask(__name__)
+app.config.update(
+    SECRET_KEY=os.getenv("SECRET_KEY"),
+    SESSION_COOKIE_HTTPONLY=True,      # page scripts can't read the login cookie
+    SESSION_COOKIE_SAMESITE="Lax",     # other sites can't send it along with their requests
+    # Set SESSION_COOKIE_SECURE=1 in .env once the site runs on https (the cookie is then never sent over http)
+    SESSION_COOKIE_SECURE=os.getenv("SESSION_COOKIE_SECURE") == "1",
+    PERMANENT_SESSION_LIFETIME=timedelta(days=30),  # how long you stay logged in
+    MAX_CONTENT_LENGTH=64 * 1024,      # no request here needs more than this
+)
+if len(app.config["SECRET_KEY"] or "") < 32:
+    app.logger.warning("SECRET_KEY is short: use 32+ random characters, e.g. python -c \"import secrets; print(secrets.token_urlsafe(48))\"")
+app.register_blueprint(accounts.bp)
+client = deepl.DeepLClient(os.getenv("DEEPL_KEY")) # type: ignore
+
+
+@app.url_defaults
+def addStaticVersion(endpoint, values):
+    """Cache-busting: url_for('static', ...) gets ?v=<file's last-modified time>,
+    so after a CSS/JS file changes, browsers fetch the new one instead of a cached copy."""
+    if endpoint == "static" and "filename" in values:
+        try:
+            values["v"] = int(os.stat(os.path.join(app.static_folder, values["filename"])).st_mtime) # type: ignore
+        except OSError:
+            pass
+
+CONFIDENCE_CHANGES = {
+    1: -0.1,
+    2: -0.05,
+    3: 0.0,
+    4: 0.05,
+    5: 0.1,
+}
+
+MIN_CONFIDENCE = 0.05
+MAX_CONFIDENCE = 0.99
+
+# Daily confidence decay: once a day, every confidence above DECAY_THRESHOLD
+# drops by DECAY_AMOUNT, so well-known cards slowly start showing up again.
+DECAY_THRESHOLD = 0.85
+DECAY_AMOUNT = 0.02
+DECAY_MAX_CATCHUP_DAYS = 30  # if the server was off for days, catch up at most this many
+# (the decay can be switched on/off on the Einstellungen page)
+
+# Your time zone: decides when a new day starts for the daily goal, streak and progress page
+TIMEZONE = ZoneInfo("America/Edmonton")
+
+# Heute lernen: how many cards one daily session has, and how far back "mistakes" look
+DAILY_SESSION_SIZE = 20
+MISTAKES_DAYS = 7
+
+LEVELS = ("A1", "A2", "B1", "B2")  # also in migrations.py (the level columns)
+
+# Settings each account can change on the Einstellungen page (stored in user_settings).
+# Guests always get these defaults, so they see every level (new levels included).
+SETTING_DEFAULTS = {
+    "decay_enabled": "1",           # "1" = on, "0" = off
+    "levels": ",".join(LEVELS),     # which levels the quizzes draw from
+    "daily_goal": "20",             # answers a day that count towards the streak
+}
+
+DEFAULT_CONFIDENCE = 0.5  # a card you've never answered
+
+
+def getSetting(name: str) -> str:
+    user_id = currentUserId()
+    if user_id is not None:
+        row = query_one("SELECT value FROM user_settings WHERE user_id = %s AND name = %s", (user_id, name))
+        if row:
+            return row["value"]
+    return SETTING_DEFAULTS[name]
+
+
+def setSetting(name: str, value: str):
+    """Save a setting for the logged-in user (guests can't save settings)."""
+    user_id = currentUserId()
+    if user_id is None:
+        raise PermissionError("guests can't change settings")
+    execute(
+        "INSERT INTO user_settings (user_id, name, value) VALUES (%s, %s, %s) "
+        "ON DUPLICATE KEY UPDATE value = %s",
+        (user_id, name, value, value),
+    )
+
+
+def activeLevels() -> list[str]:
+    """Levels the quizzes draw from (all of them if the setting is empty or broken)."""
+    chosen = [lvl for lvl in getSetting("levels").split(",") if lvl in LEVELS]
+    return chosen or list(LEVELS)
+
+
+def levelWhere(prefix: str = "") -> str:
+    """SQL condition for the chosen levels, e.g. "t.level IN ('A1', 'A2')".
+    Safe to put straight into SQL: only values from LEVELS can get in."""
+    return f"{prefix}level IN (" + ", ".join(f"'{lvl}'" for lvl in activeLevels()) + ")"
+
+
+def dailyGoal() -> int:
+    try:
+        return max(1, int(getSetting("daily_goal")))
+    except ValueError:
+        return int(SETTING_DEFAULTS["daily_goal"])
+
+DER_CORRECT_RATING = 4
+DER_WRONG_RATING = 2
+
+VERB_CORRECT_RATING = 4
+VERB_WRONG_RATING = 2
+
+TRANSLATE_CORRECT_RATING = 4
+TRANSLATE_WRONG_RATING = 1
+
+# Satzbau (word order), Hören (listening), Plural and Fälle (cases) quizzes
+ORDER_CORRECT_RATING = 4
+ORDER_WRONG_RATING = 2
+
+LISTEN_CORRECT_RATING = 4
+LISTEN_WRONG_RATING = 2
+
+PLURAL_CORRECT_RATING = 4
+PLURAL_WRONG_RATING = 2
+
+CASE_CORRECT_RATING = 4
+CASE_WRONG_RATING = 2
+
+PERSON_ENDINGS = {
+    "ich": "e",
+    "du": "st",
+    "er/sie/es": "t",
+    "wir": "en",
+    "ihr": "t",
+    "sie/Sie": "en",
+}
+
+
+def conjugate(infinitive: str, person: str) -> str:
+    """Present tense of a regular -en verb, e.g. conjugate("machen", "du") -> "machst".
+
+    Quirks from the cheat sheet:
+      - stem ends in -t or -d (arbeiten, finden): extra e before -st and -t
+      - stem ends in -s, -ß or -z (heißen, tanzen): du drops the s (du heißt)
+    """
+    stem = infinitive[:-2]  # drop -en
+    ending = PERSON_ENDINGS[person]
+
+    if stem.endswith(("t", "d")) and ending in ("st", "t"):
+        ending = "e" + ending
+    elif stem.endswith(("s", "ß", "z")) and ending == "st":
+        ending = "t"
+
+    return stem + ending
+
+
+def pickWeighted(rows: list, exclude_id=None) -> dict | None:
+    """Pick one row at random, weighted so low-confidence rows come up more.
+
+    Each row's weight is (1 - confidence): a row at 0.05 has weight 0.95,
+    a row at 0.95 has weight 0.05, so it's ~19x rarer but still shows up.
+    exclude_id skips that row (so the same card doesn't show twice in a row).
+    """
+    if exclude_id is not None and len(rows) > 1:
+        rows = [r for r in rows if r["id"] != exclude_id]
+
+    if not rows:
+        return None
+
+    weights = [1 - r["confidence"] for r in rows]
+    return random.choices(rows, weights=weights, k=1)[0]
+
+
+# Every quiz. The key is what user_progress.quiz and answers.quiz store; "table" is
+# where its cards live (table names can't be SQL parameters, so only these get in).
+# "fields" are the columns needed to show a card as text; "where"/"keep" match what
+# each quiz itself skips. Used by the quizzes, Heute lernen, Fortschritt and Alle Wörter.
+QUIZZES = {
+    "sentences": {"title": "Sätze", "endpoint": "quiz_sentences", "table": "words", "fields": "german"},
+    "translate": {"title": "Übersetzen", "endpoint": "quiz_translate", "table": "words", "fields": "german"},
+    "order": {"title": "Satzbau", "endpoint": "quiz_order", "table": "words", "fields": "german",
+              "keep": lambda r: len(splitTiles(r["german"])) >= 3},
+    "listen": {"title": "Hören", "endpoint": "quiz_listen", "table": "words", "fields": "german"},
+    "der": {"title": "Genus", "endpoint": "quiz_der", "table": "der", "fields": "word, article"},
+    "nouns": {"title": "Vokabeln", "endpoint": "quiz_nouns", "table": "der", "fields": "word, article"},
+    "plural": {"title": "Plural", "endpoint": "quiz_plural", "table": "der", "fields": "word, article",
+               "where": "t.plural <> ''"},
+    "cases": {"title": "Fälle", "endpoint": "quiz_cases", "table": "der", "fields": "word, article",
+              "keep": lambda r: r["word"] not in german.WEAK_NOUNS},
+    "verbs": {"title": "Verben", "endpoint": "quiz_verbs", "table": "verbs", "fields": "infinitive"},
+    "which_case": {"title": "Welcher Fall?", "endpoint": "quiz_which_case", "table": "case_sentences",
+                   "fields": "sentence"},
+    "numbers": {"title": "Zahlen & Uhrzeit", "endpoint": "quiz_numbers"},  # random cards, nothing stored
+}
+
+
+_decay_checked_on = None  # date this process last checked, so the DB is only asked once a day
+
+
+def applyDailyDecay() -> int:
+    """Run the daily decay if it hasn't run yet today (UTC). Missed days are caught up
+    one day at a time (up to DECAY_MAX_CATCHUP_DAYS). Returns how many days were applied.
+
+    The last run date lives in the app_state table, and claiming a run is a single
+    UPDATE ... WHERE value = <old date>, so with several gunicorn workers only one
+    of them actually applies it."""
+    global _decay_checked_on
+    today = datetime.now(timezone.utc).date()
+    if _decay_checked_on == today:
+        return 0
+
+    # First ever run: just record today, nothing to decay yet
+    execute("INSERT IGNORE INTO app_state (name, value) VALUES ('last_decay', %s)", (today.isoformat(),))
+    last = query_one("SELECT value FROM app_state WHERE name = 'last_decay'")["value"]
+    days = (today - date.fromisoformat(last)).days
+
+    applied = 0
+    if days > 0:
+        _, claimed = execute(
+            "UPDATE app_state SET value = %s WHERE name = 'last_decay' AND value = %s",
+            (today.isoformat(), last),
+        )
+        # Users who switched the decay off are skipped. The date moves on for everyone,
+        # so switching it back on later doesn't suddenly apply all the days it was off.
+        if claimed:
+            for _ in range(min(days, DECAY_MAX_CATCHUP_DAYS)):
+                execute(
+                    "UPDATE user_progress SET confidence = ROUND(confidence - %s, 2) "
+                    "WHERE confidence > %s AND user_id NOT IN "
+                    "(SELECT user_id FROM user_settings WHERE name = 'decay_enabled' AND value = '0')",
+                    (DECAY_AMOUNT, DECAY_THRESHOLD),
+                )
+                applied += 1
+
+    _decay_checked_on = today
+    return applied
+
+
+@app.before_request
+def runDailyDecay():
+    """Check the daily decay on the first page/API request each day (not for CSS/JS)."""
+    if request.endpoint == "static":
+        return
+    try:
+        applyDailyDecay()
+    except Exception as e:  # never let the decay break the site
+        app.logger.warning("confidence decay failed: %s", e)
+
+
+def clampConfidence(value: float) -> float:
+    return round(min(MAX_CONFIDENCE, max(MIN_CONFIDENCE, value)), 2)
+
+
+def changeConfidence(quiz: str, card_id: int, rating: int) -> float | None:
+    """Apply CONFIDENCE_CHANGES[rating] to the logged-in user's confidence for one card,
+    clamped to MIN/MAX_CONFIDENCE. Returns the new confidence, or None if the card doesn't
+    exist. Guests get answers checked, but nothing is saved (always DEFAULT_CONFIDENCE)."""
+    table = QUIZZES[quiz]["table"]
+    if query_one(f"SELECT id FROM {table} WHERE id = %s", (card_id,)) is None:
+        return None
+    user_id = currentUserId()
+    if user_id is None:
+        return DEFAULT_CONFIDENCE
+
+    delta = CONFIDENCE_CHANGES[rating]
+    # First answer: a new row starting from the default. Later answers: change the saved
+    # value in the same statement, so two quick answers can't overwrite each other.
+    execute(
+        "INSERT INTO user_progress (user_id, quiz, card_id, confidence) VALUES (%s, %s, %s, %s) "
+        "ON DUPLICATE KEY UPDATE confidence = ROUND(LEAST(%s, GREATEST(%s, confidence + %s)), 2)",
+        (user_id, quiz, card_id, clampConfidence(DEFAULT_CONFIDENCE + delta),
+         MAX_CONFIDENCE, MIN_CONFIDENCE, delta),
+    )
+    row = query_one("SELECT confidence FROM user_progress WHERE user_id = %s AND quiz = %s AND card_id = %s",
+                    (user_id, quiz, card_id))
+    return row["confidence"]
+
+
+def cardRows(quiz: str, fields: str, extra_where: str = "", only_id=None, all_levels: bool = False) -> list:
+    """Cards a quiz can pick from, each with the logged-in user's confidence for that
+    quiz (DEFAULT_CONFIDENCE if never answered, and always for guests).
+    `fields` are columns of the quiz's table as t.<column>. Only the chosen levels,
+    unless all_levels; or just one card when only_id is given (Heute lernen asks for a
+    specific card, whatever its level)."""
+    table = QUIZZES[quiz]["table"]
+    sql = (f"SELECT {fields}, COALESCE(p.confidence, %s) AS confidence FROM {table} t "
+           "LEFT JOIN user_progress p ON p.user_id = %s AND p.quiz = %s AND p.card_id = t.id")
+    params = [DEFAULT_CONFIDENCE, currentUserId(), quiz]  # user NULL (guest) matches no rows
+    conditions = [extra_where] if extra_where else []
+    if only_id is not None:
+        conditions.append("t.id = %s")
+        params.append(only_id)
+    elif not all_levels:
+        conditions.append(levelWhere("t."))
+    if conditions:
+        sql += " WHERE " + " AND ".join(conditions)
+    return query(sql, tuple(params))
+
+
+def choose(rows: list, exclude_id=None, only_id=None) -> dict | None:
+    """The specific card if only_id was asked for, otherwise a weighted random one."""
+    if only_id is not None:
+        return rows[0] if rows else None
+    return pickWeighted(rows, exclude_id)
+
+
+def utcNow() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def logAnswer(quiz: str, card_id: int | None, correct: bool):
+    """Record an answer in the answers table (for progress, streaks and mistakes).
+    Guests' answers aren't recorded. A logging problem never breaks the quiz itself."""
+    user_id = currentUserId()
+    if user_id is None:
+        return
+    try:
+        execute(
+            "INSERT INTO answers (user_id, quiz, card_id, correct, answered_at) VALUES (%s, %s, %s, %s, %s)",
+            (user_id, quiz, card_id, int(bool(correct)), utcNow()),
+        )
+    except Exception as e:
+        app.logger.warning("could not log answer: %s", e)
+
+
+def getWords(exclude_id=None, only_id=None) -> dict | None:
+    """Pick the next Sätze card, weighted by your confidence."""
+    words = cardRows("sentences", "t.id, t.english, t.german, t.level", only_id=only_id)
+    return choose(words, exclude_id, only_id)
+
+
+def getDer(exclude_id=None, only_id=None) -> dict | None:
+    """Pick the next der/die/das card (weighted by confidence).
+    The article is left out so the answer isn't sent to the browser early."""
+    nouns = cardRows("der", "t.id, t.word, t.level", only_id=only_id)
+    return choose(nouns, exclude_id, only_id)
+
+
+def getVerb(exclude_id=None, only_id=None) -> dict | None:
+    """Pick the next verb card (weighted by confidence) with a random person.
+    The conjugated answer and English are left out until the user answers."""
+    verbs = cardRows("verbs", "t.id, t.infinitive, t.level", only_id=only_id)
+    verb = choose(verbs, exclude_id, only_id)
+    if verb is not None:
+        verb["person"] = random.choice(list(PERSON_ENDINGS))
+    return verb
+
+def translateStr(inputStr, toEnglish: bool = False) -> str:
+    """Translate between English and German. Default is English -> German."""
+    inputStr = inputStr.strip()
+    if toEnglish:
+        srcLang="DE"
+        trgLang="EN-US"
+    else:
+        srcLang="EN"  # source languages have no region (EN-US is only valid as a target)
+        trgLang="DE"
+    result: str = client.translate_text(inputStr, source_lang=srcLang, target_lang=trgLang).text # type: ignore
+    return result
+
+
+# English contractions expanded before comparing, so "I'm" matches "I am"
+CONTRACTIONS = {
+    "i'm": "i am", "you're": "you are", "we're": "we are", "they're": "they are",
+    "it's": "it is", "he's": "he is", "she's": "she is", "that's": "that is",
+    "what's": "what is", "where's": "where is", "there's": "there is",
+    "don't": "do not", "doesn't": "does not", "didn't": "did not",
+    "isn't": "is not", "aren't": "are not", "wasn't": "was not",
+    "can't": "cannot", "won't": "will not", "i've": "i have", "i'll": "i will",
+}
+
+
+def normalizeSentence(text: str) -> str:
+    """Lowercase, expand contractions, drop punctuation and extra spaces,
+    so "Ich habe Hunger." matches "ich habe hunger"."""
+    text = text.lower().replace("’", "'")  # curly apostrophe -> straight
+    # Drop punctuation but keep apostrophes for now, so "it's." becomes "it's"
+    text = "".join(ch for ch in text if ch.isalnum() or ch.isspace() or ch == "'")
+    words = [CONTRACTIONS.get(w, w) for w in text.split()]
+    return " ".join(words).replace("'", "")
+
+
+def getTranslateCard(exclude_id=None, only_id=None) -> dict | None:
+    """Pick the next Übersetzen card from the words table, weighted by your confidence.
+    The German is left out so the answer isn't sent to the browser early."""
+    words = cardRows("translate", "t.id, t.english, t.level", only_id=only_id)
+    return choose(words, exclude_id, only_id)
+
+
+GERMAN_ARTICLES = ("der", "die", "das")
+ENGLISH_ARTICLES = ("the", "a", "an")
+
+
+def stripParens(text: str) -> str:
+    """Drop notes in brackets: "friend (female)" -> "friend"."""
+    return re.sub(r"\s*\([^)]*\)", "", text).strip()
+
+
+def normalizeNoun(text: str, articles: tuple) -> str:
+    """Compare single words loosely: no brackets, capitals, punctuation or a
+    leading article, so "Die Katze." matches "katze" and "The cat" matches "cat"."""
+    words = normalizeSentence(stripParens(text)).split()
+    if len(words) > 1 and words[0] in articles:
+        words = words[1:]
+    return " ".join(words)
+
+
+def getNounCard(exclude_id=None, only_id=None) -> dict | None:
+    """Pick the next Vokabeln card from the der table, weighted by your confidence.
+    The German noun is left out so the answer isn't sent to the browser early."""
+    nouns = cardRows("nouns", "t.id, t.english, t.level", only_id=only_id)
+    return choose(nouns, exclude_id, only_id)
+
+def getAverageConfidences() -> dict:
+    """Your average confidence for each quiz (chosen levels only), keyed by the quiz's
+    route name. Cards you've never answered count as 0.5. None when there are no cards;
+    empty for guests (nothing is saved for them)."""
+    averages = {}
+    if currentUserId() is None:
+        return averages  # guests: no bars on the home page
+    for key, q in QUIZZES.items():
+        if "table" not in q:
+            continue
+        cards = quizCards(key)
+        averages[q["endpoint"]] = round(sum(c["confidence"] for c in cards) / len(cards), 2) if cards else None
+    return averages
+
+
+@app.route("/")
+def index():
+    return render_template("index.html", averages=getAverageConfidences())
+
+
+def requestedCard() -> int | None:
+    """?card=<id> on a quiz page shows that exact card (used by Heute lernen)."""
+    return request.args.get("card", type=int)
+
+
+def renderQuiz(template: str, word, **context):
+    """Render a quiz page. In a Heute lernen session, a card that no longer exists
+    (e.g. it was removed) is skipped instead of showing an empty quiz."""
+    if word is None and request.args.get("daily"):
+        return redirect(url_for("daily_next"))
+    return render_template(template, word=word, **context)
+
+
+@app.route("/quizes/sentences")
+def quiz_sentences():
+    return renderQuiz("quizes/sentences.html", getWords(only_id=requestedCard()))
+
+
+@app.route("/quizes/der")
+def quiz_der():
+    return renderQuiz("quizes/der.html", getDer(only_id=requestedCard()))
+
+
+@app.route("/quizes/verbs")
+def quiz_verbs():
+    return renderQuiz("quizes/verbs.html", getVerb(only_id=requestedCard()), endings=PERSON_ENDINGS)
+
+
+@app.route("/quizes/nouns")
+def quiz_nouns():
+    return renderQuiz("quizes/nouns.html", getNounCard(only_id=requestedCard()))
+
+
+@app.route("/quizes/translate")
+def quiz_translate():
+    return renderQuiz("quizes/translate.html", getTranslateCard(only_id=requestedCard()))
+
+
+# Longest text the translator page will send to DeepL in one go (protects the free quota)
+TRANSLATOR_MAX_CHARS = 5000
+
+
+@app.route("/translator")
+def translator():
+    return render_template("translator.html", max_chars=TRANSLATOR_MAX_CHARS)
+
+
+# =====================================================================
+# Grammatik: grammar rules, one partial each in templates/partials/grammar/<slug>.html
+# =====================================================================
+
+# (slug, title, level), grouped. Add a rule: write its partial, then add a line here.
+# Any page can show some of them with the grammar_sheet macro (partials/grammar_sheet.html).
+GRAMMAR_GROUPS = [
+    ("Verben", [
+        ("haben_sein", "haben & sein (hat, habt, bist …)", "A1"),
+        ("modal_verbs", "Modalverben (können, müssen, wollen …)", "A1"),
+        ("separable_verbs", "Trennbare Verben (anrufen → rufe … an)", "A1"),
+        ("perfekt_haben_sein", "Perfekt: haben oder sein?", "A1"),
+        ("reflexive_verbs", "Reflexive Verben (sich freuen)", "A2"),
+        ("praeteritum", "Präteritum (war, hatte, konnte)", "A2"),
+        ("konjunktiv2", "Konjunktiv II (würde, wäre, hätte)", "B1"),
+        ("konjunktiv2_past", "Konjunktiv II Vergangenheit (hätte gemacht, wäre gegangen)", "B2"),
+        ("konjunktiv1", "Konjunktiv I: indirekte Rede (er sagt, er sei …)", "B2"),
+        ("passive", "Passiv und Alternativen (wird gebaut, lässt sich …)", "B2"),
+    ]),
+    ("Satzbau", [
+        ("word_order", "Das Verb an Position 2", "A1"),
+        ("weil_denn", "weil, dass, denn: Wo steht das Verb?", "A2"),
+        ("relative_clauses", "Relativsätze (der Mann, der …)", "B1"),
+        ("connectors", "Zweiteilige Konnektoren (sowohl … als auch, je … desto)", "B2"),
+        ("participles", "Partizipien als Adjektive (die beschlossenen Maßnahmen)", "B2"),
+    ]),
+    ("Fälle & Präpositionen", [
+        ("prep_cases", "Präpositionen mit Akkusativ oder Dativ", "A1"),
+        ("nach_zu", "nach, zu, in, bei: Wohin gehe ich?", "A1"),
+        ("im_ins", "im oder ins? (Wo? / Wohin?)", "A2"),
+        ("genitive_prepositions", "Präpositionen mit Genitiv (wegen, trotz, angesichts …)", "B2"),
+    ]),
+    ("Adjektive & Endungen", [
+        ("viel_viele", "viel oder viele?", "A1"),
+        ("adjective_endings", "Adjektivendungen (alt → alte, alter, altes)", "A2"),
+        ("comparison", "Vergleichen (größer als, am besten)", "A2"),
+    ]),
+    ("Welches Wort?", [
+        ("du_sie", "du, ihr oder Sie?", "A1"),
+        ("kein_nicht", "kein oder nicht?", "A1"),
+        ("kennen_wissen", "kennen oder wissen?", "A1"),
+        ("gern_moegen", "gern, mögen, möchten", "A1"),
+        ("wenn_wann_als", "wenn, wann oder als?", "A2"),
+    ]),
+]
+GRAMMAR_RULES = {slug: {"slug": slug, "title": title, "level": level}
+                 for _, rules in GRAMMAR_GROUPS for slug, title, level in rules}
+
+
+def sheetRules(slugs: list[str], card_level: str | None = None) -> list[dict]:
+    """The rules for a grammar_sheet, each marked shown/current.
+    With a card level: rules at that level and below are shown, and the ones at exactly
+    that level are "current" (opened first). A B2 sentence still uses A1 word order.
+    Without one (e.g. no card): the levels picked in Einstellungen."""
+    if card_level in LEVELS:
+        allowed = LEVELS[:LEVELS.index(card_level) + 1]
+    else:
+        allowed, card_level = activeLevels(), None
+    return [{**GRAMMAR_RULES[slug], "shown": GRAMMAR_RULES[slug]["level"] in allowed,
+             "current": GRAMMAR_RULES[slug]["level"] == card_level} for slug in slugs]
+
+
+@app.context_processor
+def grammarRules():
+    """For the grammar_sheet macro: rule titles/levels, and which to show for a card."""
+    return {"grammar_rules": GRAMMAR_RULES, "sheet_rules": sheetRules, "all_levels": LEVELS,
+            "user_levels": activeLevels}
+
+
+@app.route("/grammar")
+def grammar():
+    groups = [(name, [GRAMMAR_RULES[slug] for slug, _, _ in rules]) for name, rules in GRAMMAR_GROUPS]
+    used = {rule["level"] for rule in GRAMMAR_RULES.values()}  # no buttons for levels without rules yet
+    return render_template("grammar.html", groups=groups, levels=[lvl for lvl in LEVELS if lvl in used])
+
+
+@app.route("/api/translator", methods=["POST"])
+def api_translator():
+    """Translate free text with DeepL. JSON: {"text": "...", "direction": "de-en" or "en-de"}"""
+    data = request.get_json(silent=True) or {}
+    text = (data.get("text") or "").strip()
+    direction = data.get("direction")
+
+    if direction not in ("de-en", "en-de"):
+        return jsonify({"error": "direction must be de-en or en-de"}), 400
+    if not text:
+        return jsonify({"error": "type something to translate"}), 400
+    if len(text) > TRANSLATOR_MAX_CHARS:
+        return jsonify({"error": f"text is too long (max {TRANSLATOR_MAX_CHARS} characters)"}), 400
+
+    try:
+        translation = translateStr(text, toEnglish=(direction == "de-en"))
+    except deepl.DeepLException as e:
+        return jsonify({"error": f"translation failed: {e}"}), 502
+
+    return jsonify({"translation": translation, "direction": direction})
+
+
+# Alle Wörter: one table per content table, with a confidence column per quiz that uses it
+WORD_TABLES = [
+    ("words", "Sätze (Sentences)", "id, english, german, level",
+     ["sentences", "translate", "order", "listen"]),
+    ("der", "Nomen (Nouns)", "id, word, article, plural, english, level",
+     ["der", "nouns", "plural", "cases"]),
+    ("verbs", "Verben (Verbs)", "id, infinitive, english, level", ["verbs"]),
+    ("case_sentences", "Welcher Fall? (Case sentences)", "id, sentence, english, grammatical_case, level",
+     ["which_case"]),
+]
+
+
+@app.route("/words")
+def all_words():
+    """Alle Wörter: every card, with your own confidence for each quiz.
+    Cards you've never answered show as not practised yet."""
+    user_id = currentUserId()
+    mine = {}
+    if user_id is not None:
+        for r in query("SELECT quiz, card_id, confidence FROM user_progress WHERE user_id = %s", (user_id,)):
+            mine[(r["quiz"], r["card_id"])] = r["confidence"]
+    tables = []
+    for table, title, columns, quizzes in WORD_TABLES:
+        rows = query(f"SELECT {columns} FROM {table} ORDER BY id")
+        for row in rows:
+            row["scores"] = [mine.get((quiz, row["id"])) for quiz in quizzes]  # None = never answered
+        tables.append({"key": table, "title": title, "rows": rows,
+                       "quizzes": [QUIZZES[q]["title"] for q in quizzes]})
+    return render_template("words.html", tables=tables, levels=LEVELS, active_levels=activeLevels(),
+                           default_confidence=DEFAULT_CONFIDENCE)
+
+
+@app.route("/api/words/next")
+def next_word():
+    """Get the next card. Optional ?exclude=<id> to skip the current one."""
+    word = getWords(exclude_id=request.args.get("exclude", type=int))
+    if word is None:
+        return jsonify({"error": "no words yet"}), 404
+    return jsonify(word)
+
+
+@app.route("/api/words/confidence", methods=["POST"])
+def update_confidence():
+    """Sätze quiz: rate a sentence 1-5 to change your confidence for it.
+    Expects JSON: {"id": 1, "rating": 4}"""
+    data = request.get_json(silent=True) or {}
+    word_id = data.get("id")
+    rating = data.get("rating")
+    if not isinstance(word_id, int):
+        return jsonify({"error": "id (integer) is required"}), 400
+    if rating not in CONFIDENCE_CHANGES:
+        return jsonify({"error": "rating must be an integer from 1 to 5"}), 400
+    new_confidence = changeConfidence("sentences", word_id, rating)
+    if new_confidence is None:
+        return jsonify({"error": f"no word with id {word_id}"}), 404
+    logAnswer("sentences", word_id, rating >= 3)  # self-rated: 3-5 counts as knowing it
+    return jsonify({"id": word_id, "confidence": new_confidence})
+
+@app.route("/api/verbs/next")
+def next_verb():
+    """Get the next verb card. Optional ?exclude=<id> to skip the current verb."""
+    verb = getVerb(exclude_id=request.args.get("exclude", type=int))
+    if verb is None:
+        return jsonify({"error": "no verbs yet"}), 404
+    return jsonify(verb)
+
+@app.route("/api/verbs/guess", methods=["POST"])
+def guess_verb():
+    """Check a typed conjugation. Expects JSON: {"id": 1, "person": "du", "answer": "machst"}
+    Right raises confidence by CONFIDENCE_CHANGES[VERB_CORRECT_RATING],
+    wrong lowers it by CONFIDENCE_CHANGES[VERB_WRONG_RATING]."""
+    data = request.get_json(silent=True) or {}
+    verb_id = data.get("id")
+    person = data.get("person")
+    answer = (data.get("answer") or "").strip()
+    if not isinstance(verb_id, int):
+        return jsonify({"error": "id (integer) is required"}), 400
+    if person not in PERSON_ENDINGS:
+        return jsonify({"error": f"person must be one of {list(PERSON_ENDINGS)}"}), 400
+    row = query_one("SELECT infinitive, english FROM verbs WHERE id = %s", (verb_id,))
+    if row is None:
+        return jsonify({"error": f"no verb with id {verb_id}"}), 404
+    infinitive, english = row["infinitive"], row["english"]
+    correct_form = conjugate(infinitive, person)
+    # Accept "machst" or "du machst"; ignore capitals and extra spaces
+    typed = " ".join(answer.lower().split())
+    for pronoun in sorted({p for key in PERSON_ENDINGS for p in key.lower().split("/")}, key=len, reverse=True):
+        if typed.startswith(pronoun + " "):
+            typed = typed[len(pronoun) + 1:]
+            break
+    correct = typed == correct_form.lower()
+    rating = VERB_CORRECT_RATING if correct else VERB_WRONG_RATING
+    new_confidence = changeConfidence("verbs", verb_id, rating)
+    logAnswer("verbs", verb_id, correct)
+
+    return jsonify({
+        "id": verb_id,
+        "correct": correct,
+        "answer": correct_form,
+        "person": person,
+        "infinitive": infinitive,
+        "english": english,
+        "confidence": new_confidence})
+
+
+@app.route("/api/translate/next")
+def next_translate():
+    """Get the next translate card. Optional ?exclude=<id> to skip the current one."""
+    word = getTranslateCard(exclude_id=request.args.get("exclude", type=int))
+    if word is None:
+        return jsonify({"error": "no sentences yet"}), 404
+    return jsonify(word)
+
+
+@app.route("/api/translate/check", methods=["POST"])
+def check_translate():
+    """Check a German translation of a sentence. Expects JSON: {"id": 1, "answer": "..."}
+
+    Counts as right if, ignoring capitals/punctuation, the answer:
+      1. matches the German stored in the table, or
+      2. translates back (via DeepL) to the stored English, or
+      3. matches DeepL's own German translation of the English.
+    Right raises confidence by CONFIDENCE_CHANGES[TRANSLATE_CORRECT_RATING],
+    wrong lowers it by CONFIDENCE_CHANGES[TRANSLATE_WRONG_RATING]."""
+    data = request.get_json(silent=True) or {}
+    word_id = data.get("id")
+    answer = (data.get("answer") or "").strip()
+
+    if not isinstance(word_id, int):
+        return jsonify({"error": "id (integer) is required"}), 400
+    if not answer:
+        return jsonify({"error": "answer is required"}), 400
+
+    row = query_one("SELECT english, german FROM words WHERE id = %s", (word_id,))
+    if row is None:
+        return jsonify({"error": f"no sentence with id {word_id}"}), 404
+    english, german = row["english"], row["german"]
+
+    try:
+        # What the user's German means in English (also shown as feedback)
+        answer_in_english = translateStr(answer, toEnglish=True)
+        correct = (
+            normalizeSentence(answer) == normalizeSentence(german)
+            # Only if DeepL actually translated it: English typed in comes back
+            # unchanged and would otherwise "mean" the right thing
+            or (normalizeSentence(answer_in_english) == normalizeSentence(english)
+                and normalizeSentence(answer_in_english) != normalizeSentence(answer))
+        )
+        if not correct:
+            correct = normalizeSentence(answer) == normalizeSentence(translateStr(english))
+    except deepl.DeepLException as e:
+        # Don't touch confidence if the check itself failed
+        return jsonify({"error": f"translation check failed: {e}"}), 502
+
+    rating = TRANSLATE_CORRECT_RATING if correct else TRANSLATE_WRONG_RATING
+    new_confidence = changeConfidence("translate", word_id, rating)
+    logAnswer("translate", word_id, correct)
+
+    return jsonify({
+        "id": word_id,
+        "correct": correct,
+        "german": german,  # the stored answer, only revealed after checking
+        "answer_display": german,  # what translate.js shows as "Answer: ..."
+        "english": english,
+        "answer_in_english": answer_in_english,
+        "confidence": new_confidence,
+    })
+
+
+@app.route("/api/nouns/next")
+def next_noun():
+    """Get the next Vokabeln card. Optional ?exclude=<id> to skip the current one."""
+    noun = getNounCard(exclude_id=request.args.get("exclude", type=int))
+    if noun is None:
+        return jsonify({"error": "no nouns yet"}), 404
+    return jsonify(noun)
+
+
+@app.route("/api/nouns/check", methods=["POST"])
+def check_noun():
+    """Check a typed German noun for an English word. Expects JSON: {"id": 1, "answer": "Katze"}
+
+    Counts as right if, ignoring capitals and a leading der/die/das, the answer:
+      1. matches the noun stored in the der table (no DeepL call needed), or
+      2. translates back (via DeepL) to the stored English, or
+      3. matches DeepL's own German translation of the English.
+    Right raises your confidence by CONFIDENCE_CHANGES[TRANSLATE_CORRECT_RATING],
+    wrong lowers it by CONFIDENCE_CHANGES[TRANSLATE_WRONG_RATING]."""
+    data = request.get_json(silent=True) or {}
+    noun_id = data.get("id")
+    answer = (data.get("answer") or "").strip()
+
+    if not isinstance(noun_id, int):
+        return jsonify({"error": "id (integer) is required"}), 400
+    if not answer:
+        return jsonify({"error": "answer is required"}), 400
+
+    row = query_one("SELECT word, article, english FROM der WHERE id = %s", (noun_id,))
+    if row is None:
+        return jsonify({"error": f"no noun with id {noun_id}"}), 404
+    word, article, english = row["word"], row["article"], row["english"]
+
+    typed = normalizeNoun(answer, GERMAN_ARTICLES)
+    correct = typed == normalizeNoun(word, GERMAN_ARTICLES)
+    answer_in_english = None
+
+    if not correct:
+        try:
+            # What the user's word means in English (also shown as feedback)
+            answer_in_english = translateStr(answer, toEnglish=True)
+            means = normalizeNoun(answer_in_english, ENGLISH_ARTICLES)
+            correct = (
+                # Only if DeepL actually translated it: typing the English word
+                # ("head") comes back unchanged and would otherwise count
+                (means == normalizeNoun(english, ENGLISH_ARTICLES)
+                 and means != normalizeNoun(answer, ENGLISH_ARTICLES))
+                or typed == normalizeNoun(translateStr(stripParens(english)), GERMAN_ARTICLES)
+            )
+        except deepl.DeepLException as e:
+            # Don't touch confidence if the check itself failed
+            return jsonify({"error": f"translation check failed: {e}"}), 502
+
+    rating = TRANSLATE_CORRECT_RATING if correct else TRANSLATE_WRONG_RATING
+    new_confidence = changeConfidence("nouns", noun_id, rating)
+    logAnswer("nouns", noun_id, correct)
+
+    return jsonify({
+        "id": noun_id,
+        "correct": correct,
+        "answer_display": f"{article} {word}",  # only revealed after checking
+        "english": english,
+        "answer_in_english": answer_in_english,  # None when it matched without DeepL
+        "confidence": new_confidence,
+    })
+
+
+@app.route("/api/der/next")
+def next_der():
+    """Get the next der/die/das card. Optional ?exclude=<id> to skip the current one."""
+    noun = getDer(exclude_id=request.args.get("exclude", type=int))
+    if noun is None:
+        return jsonify({"error": "no der/die/das words yet"}), 404
+    return jsonify(noun)
+
+@app.route("/api/der/guess", methods=["POST"])
+def guess_der():
+    """Check a der/die/das guess. Expects JSON: {"id": 1, "guess": "die"}
+    Right raises confidence by CONFIDENCE_CHANGES[DER_CORRECT_RATING],
+    wrong lowers it by CONFIDENCE_CHANGES[DER_WRONG_RATING]."""
+    data = request.get_json(silent=True) or {}
+    noun_id = data.get("id")
+    guess = (data.get("guess") or "").strip().lower()
+    if not isinstance(noun_id, int):
+        return jsonify({"error": "id (integer) is required"}), 400
+    if guess not in ("der", "die", "das"):
+        return jsonify({"error": "guess must be der, die or das"}), 400
+    row = query_one("SELECT word, article, english FROM der WHERE id = %s", (noun_id,))
+    if row is None:
+        return jsonify({"error": f"no der/die/das word with id {noun_id}"}), 404
+    word, article, english = row["word"], row["article"], row["english"]
+    correct = guess == article
+    rating = DER_CORRECT_RATING if correct else DER_WRONG_RATING
+    new_confidence = changeConfidence("der", noun_id, rating)
+    logAnswer("der", noun_id, correct)
+    return jsonify({
+        "id": noun_id,
+        "correct": correct,
+        "article": article,
+        "word": word,
+        "english": english,  # only revealed after guessing
+        "confidence": new_confidence})
+
+# =====================================================================
+# Satzbau, Hören, Plural, Fälle and Zahlen quizzes
+# =====================================================================
+
+def splitTiles(sentence: str) -> list[str]:
+    """Sentence -> word tiles without punctuation: "Ich habe Hunger." -> [Ich, habe, Hunger]."""
+    tiles = [word.strip(".,!?;:") for word in sentence.split()]
+    return [t for t in tiles if t]
+
+
+def getOrderCard(exclude_id=None, only_id=None) -> dict | None:
+    """Satzbau card: the English plus the German words shuffled (sentences of 3+ words only)."""
+    rows = cardRows("order", "t.id, t.english, t.german, t.level", only_id=only_id)
+    rows = [r for r in rows if len(splitTiles(r["german"])) >= 3]
+    card = choose(rows, exclude_id, only_id)
+    if card is None:
+        return None
+    tiles = splitTiles(card.pop("german"))
+    shuffled = tiles[:]
+    for _ in range(20):  # make sure it doesn't come out already in order
+        random.shuffle(shuffled)
+        if shuffled != tiles:
+            break
+    card["tiles"] = shuffled
+    return card
+
+
+def getListenCard(exclude_id=None, only_id=None) -> dict | None:
+    """Hören card. The German has to be sent so the browser can read it aloud,
+    but the page never shows it as text until you've answered."""
+    rows = cardRows("listen", "t.id, t.german, t.level", only_id=only_id)
+    card = choose(rows, exclude_id, only_id)
+    if card is not None:
+        card["prompt"] = "Hör zu!"
+    return card
+
+
+def getPluralCard(exclude_id=None, only_id=None) -> dict | None:
+    """Plural card: "die Katze" -> type "die Katzen". Nouns with no plural are skipped."""
+    rows = cardRows("plural", "t.id, t.word, t.article, t.level", "t.plural <> ''", only_id=only_id)
+    card = choose(rows, exclude_id, only_id)
+    if card is not None:
+        card["prompt"] = f"{card.pop('article')} {card.pop('word')}"
+    return card
+
+
+def getCaseCard(exclude_id=None, only_id=None) -> dict | None:
+    """Fälle card: a noun, a random case and a sentence with a gap for the article."""
+    rows = cardRows("cases", "t.id, t.word, t.english, t.level", only_id=only_id)
+    rows = [r for r in rows if r["word"] not in german.WEAK_NOUNS]
+    card = choose(rows, exclude_id, only_id)
+    if card is None:
+        return None
+    case = random.choice(list(german.CASE_SENTENCES))
+    sentence, sentence_en = german.CASE_SENTENCES[case]
+    card["case"] = case
+    card["sentence"] = sentence.format(noun=card["word"])
+    card["sentence_en"] = sentence_en.format(english=stripParens(card.pop("english")))
+    return card
+
+
+def randomNumberCard() -> dict:
+    """Zahlen card: a random number (mostly small) or a clock time on a 5-minute step."""
+    if random.random() < 0.35:
+        hour, minute = german.randomTime()
+        return {"kind": "time", "hour": hour, "minute": minute, "display": f"{hour:02}:{minute:02}"}
+    roll = random.random()
+    top = 100 if roll < 0.6 else 999 if roll < 0.85 else 9999
+    n = random.randint(0, top)
+    return {"kind": "number", "value": n, "display": str(n)}
+
+
+def nextCardResponse(card: dict | None, empty_message: str):
+    """JSON for a /next API: the card, or a 404 when there's nothing to show."""
+    if card is None:
+        return jsonify({"error": empty_message}), 404
+    return jsonify(card)
+
+
+def readAnswer() -> tuple[int | None, str, dict]:
+    """Common JSON input for the check APIs: (id, typed answer, whole body)."""
+    data = request.get_json(silent=True) or {}
+    card_id = data.get("id")
+    return (card_id if isinstance(card_id, int) else None), (data.get("answer") or "").strip(), data
+
+
+@app.route("/quizes/order")
+def quiz_order():
+    return renderQuiz("quizes/order.html", getOrderCard(only_id=requestedCard()))
+
+
+@app.route("/quizes/listen")
+def quiz_listen():
+    return renderQuiz("quizes/listen.html", getListenCard(only_id=requestedCard()))
+
+
+@app.route("/quizes/plural")
+def quiz_plural():
+    return renderQuiz("quizes/plural.html", getPluralCard(only_id=requestedCard()))
+
+
+@app.route("/quizes/cases")
+def quiz_cases():
+    return renderQuiz("quizes/cases.html", getCaseCard(only_id=requestedCard()), choices=german.CASE_CHOICES,
+                      case_articles=german.CASE_ARTICLES)
+
+
+@app.route("/quizes/numbers")
+def quiz_numbers():
+    return render_template("quizes/numbers.html", card=randomNumberCard())
+
+
+@app.route("/api/order/next")
+def next_order():
+    return nextCardResponse(getOrderCard(request.args.get("exclude", type=int)), "no sentences yet")
+
+
+@app.route("/api/order/check", methods=["POST"])
+def check_order():
+    """Satzbau: is the built sentence in the right order? JSON: {"id": 1, "answer": "Ich habe Hunger"}"""
+    card_id, answer, _ = readAnswer()
+    if card_id is None or not answer:
+        return jsonify({"error": "id and answer are required"}), 400
+    row = query_one("SELECT english, german FROM words WHERE id = %s", (card_id,))
+    if row is None:
+        return jsonify({"error": f"no sentence with id {card_id}"}), 404
+
+    correct = normalizeSentence(answer) == normalizeSentence(row["german"])
+    rating = ORDER_CORRECT_RATING if correct else ORDER_WRONG_RATING
+    logAnswer("order", card_id, correct)
+    return jsonify({
+        "id": card_id,
+        "correct": correct,
+        "answer_display": row["german"],
+        "confidence": changeConfidence("order", card_id, rating),
+    })
+
+
+@app.route("/api/listen/next")
+def next_listen():
+    return nextCardResponse(getListenCard(request.args.get("exclude", type=int)), "no sentences yet")
+
+
+@app.route("/api/listen/check", methods=["POST"])
+def check_listen():
+    """Hören: did you type what you heard? JSON: {"id": 1, "answer": "Ich habe Hunger"}
+    Capitals and punctuation don't matter; umlauts do."""
+    card_id, answer, _ = readAnswer()
+    if card_id is None or not answer:
+        return jsonify({"error": "id and answer are required"}), 400
+    row = query_one("SELECT english, german FROM words WHERE id = %s", (card_id,))
+    if row is None:
+        return jsonify({"error": f"no sentence with id {card_id}"}), 404
+
+    correct = normalizeSentence(answer) == normalizeSentence(row["german"])
+    rating = LISTEN_CORRECT_RATING if correct else LISTEN_WRONG_RATING
+    logAnswer("listen", card_id, correct)
+    return jsonify({
+        "id": card_id,
+        "correct": correct,
+        "answer_display": row["german"],
+        "note": row["english"],
+        "confidence": changeConfidence("listen", card_id, rating),
+    })
+
+
+@app.route("/api/plural/next")
+def next_plural():
+    return nextCardResponse(getPluralCard(request.args.get("exclude", type=int)), "no nouns with plurals yet")
+
+
+@app.route("/api/plural/check", methods=["POST"])
+def check_plural():
+    """Plural: JSON {"id": 1, "answer": "Katzen"} ("die Katzen" also accepted). Umlauts matter."""
+    card_id, answer, _ = readAnswer()
+    if card_id is None or not answer:
+        return jsonify({"error": "id and answer are required"}), 400
+    row = query_one("SELECT word, plural, english FROM der WHERE id = %s AND plural <> ''", (card_id,))
+    if row is None:
+        return jsonify({"error": f"no noun with a plural with id {card_id}"}), 404
+
+    correct = normalizeNoun(answer, ("die",)) == normalizeNoun(row["plural"], ("die",))
+    rating = PLURAL_CORRECT_RATING if correct else PLURAL_WRONG_RATING
+    logAnswer("plural", card_id, correct)
+    return jsonify({
+        "id": card_id,
+        "correct": correct,
+        "answer_display": f"die {row['plural']}",
+        "note": f"{row['word']} = {row['english']}",
+        "confidence": changeConfidence("plural", card_id, rating),
+    })
+
+
+@app.route("/api/cases/next")
+def next_case():
+    return nextCardResponse(getCaseCard(request.args.get("exclude", type=int)), "no nouns yet")
+
+
+@app.route("/api/cases/check", methods=["POST"])
+def check_case():
+    """Fälle: JSON {"id": 1, "case": "Dativ", "guess": "dem"}"""
+    data = request.get_json(silent=True) or {}
+    card_id, case, guess = data.get("id"), data.get("case"), (data.get("guess") or "").strip().lower()
+    if not isinstance(card_id, int):
+        return jsonify({"error": "id (integer) is required"}), 400
+    if case not in german.CASE_ARTICLES or guess not in german.CASE_CHOICES:
+        return jsonify({"error": "unknown case or article"}), 400
+    row = query_one("SELECT word, article FROM der WHERE id = %s", (card_id,))
+    if row is None:
+        return jsonify({"error": f"no noun with id {card_id}"}), 404
+
+    answer = german.CASE_ARTICLES[case][row["article"]]
+    correct = guess == answer
+    rating = CASE_CORRECT_RATING if correct else CASE_WRONG_RATING
+    logAnswer("cases", card_id, correct)
+    sentence = german.CASE_SENTENCES[case][0].format(noun=row["word"]).replace("___", answer)
+    return jsonify({
+        "id": card_id,
+        "correct": correct,
+        "answer": answer,
+        "sentence": sentence,
+        "note": f"{case}, {row['article']}-word: {row['article']} {row['word']}",
+        "confidence": changeConfidence("cases", card_id, rating),
+    })
+
+
+# Welcher Fall? quiz: which case is the [bracketed] phrase in?
+WHICH_CASE_CORRECT_RATING = 4
+WHICH_CASE_WRONG_RATING = 2
+
+
+def seedCaseSentences():
+    """Fill case_sentences with the starter sentences from german.py if it's empty.
+    INSERT IGNORE + the UNIQUE sentence column mean two workers starting at once
+    can't add them twice."""
+    if query_one("SELECT COUNT(*) AS n FROM case_sentences")["n"] == 0:
+        for sentence, english, case, reason in german.CASE_SENTENCE_SEED:
+            level = "A2" if case == "Genitiv" else "A1"
+            execute(
+                "INSERT IGNORE INTO case_sentences (sentence, english, grammatical_case, reason, level) "
+                "VALUES (%s, %s, %s, %s, %s)",
+                (sentence, english, case, reason, level),
+            )
+
+
+seedCaseSentences()
+
+
+def getWhichCaseCard(exclude_id=None, only_id=None) -> dict | None:
+    """Welcher Fall? card: the sentence split around the phrase to identify.
+    The case and reason are left out until the user answers."""
+    rows = cardRows("which_case", "t.id, t.sentence, t.english, t.level", only_id=only_id)
+    card = choose(rows, exclude_id, only_id)
+    if card is not None:
+        card["before"], card["phrase"], card["after"] = german.splitPhrase(card.pop("sentence"))
+        card["plain"] = card["before"] + card["phrase"] + card["after"]
+    return card
+
+
+@app.route("/quizes/which-case")
+def quiz_which_case():
+    return renderQuiz("quizes/which_case.html", getWhichCaseCard(only_id=requestedCard()), cases=german.CASE_NAMES)
+
+
+@app.route("/api/which-case/next")
+def next_which_case():
+    return nextCardResponse(getWhichCaseCard(request.args.get("exclude", type=int)), "no case sentences yet")
+
+
+@app.route("/api/which-case/check", methods=["POST"])
+def check_which_case():
+    """Welcher Fall?: JSON {"id": 1, "guess": "Dativ"}"""
+    data = request.get_json(silent=True) or {}
+    card_id, guess = data.get("id"), data.get("guess")
+    if not isinstance(card_id, int):
+        return jsonify({"error": "id (integer) is required"}), 400
+    if guess not in german.CASE_NAMES:
+        return jsonify({"error": f"guess must be one of {german.CASE_NAMES}"}), 400
+    row = query_one("SELECT grammatical_case, reason FROM case_sentences WHERE id = %s", (card_id,))
+    if row is None:
+        return jsonify({"error": f"no case sentence with id {card_id}"}), 404
+
+    correct = guess == row["grammatical_case"]
+    rating = WHICH_CASE_CORRECT_RATING if correct else WHICH_CASE_WRONG_RATING
+    logAnswer("which_case", card_id, correct)
+    return jsonify({
+        "id": card_id,
+        "correct": correct,
+        "answer": row["grammatical_case"],
+        "reason": row["reason"],
+        "confidence": changeConfidence("which_case", card_id, rating),
+    })
+
+
+@app.route("/api/numbers/next")
+def next_number():
+    return jsonify(randomNumberCard())
+
+
+@app.route("/api/numbers/check", methods=["POST"])
+def check_number():
+    """Zahlen: JSON {"kind": "number", "value": 47, "answer": "..."}
+    or {"kind": "time", "hour": 14, "minute": 30, "answer": "..."}. No confidence is stored."""
+    data = request.get_json(silent=True) or {}
+    answer = (data.get("answer") or "").strip()
+    try:
+        if data.get("kind") == "number":
+            accepted = sorted(german.numberAnswers(int(data["value"])), key=len, reverse=True)
+        elif data.get("kind") == "time":
+            hour, minute = int(data["hour"]), int(data["minute"])
+            if not (0 <= hour < 24 and minute % 5 == 0 and 0 <= minute < 60):
+                raise ValueError
+            accepted = list(dict.fromkeys(german.timeAnswers(hour, minute)))
+        else:
+            raise ValueError
+    except (KeyError, TypeError, ValueError):
+        return jsonify({"error": "kind with a valid value (or hour/minute) is required"}), 400
+    if not answer:
+        return jsonify({"error": "answer is required"}), 400
+
+    correct = german.normalizeSpoken(answer) in {german.normalizeSpoken(a) for a in accepted}
+    logAnswer("numbers", None, correct)
+    return jsonify({
+        "correct": correct,
+        "answer_display": accepted[0],
+        "note": ("Also right: " + ", ".join(accepted[1:])) if len(accepted) > 1 else "",
+    })
+
+
+# =====================================================================
+# Heute lernen (daily session), Fortschritt (progress), Einstellungen (settings)
+# =====================================================================
+
+def cardLabel(row: dict) -> str:
+    """A card as short text, e.g. "die Katze" or "Ich habe Hunger."."""
+    if "sentence" in row:
+        return row["sentence"].replace("[", "").replace("]", "")
+    if "infinitive" in row:
+        return row["infinitive"]
+    if "article" in row:
+        return f"{row['article']} {row['word']}"
+    return row["german"]
+
+
+def quizCards(key: str, levels_only: bool = True) -> list[dict]:
+    """Every card a quiz could show, with your confidence and a text label."""
+    q = QUIZZES[key]
+    if "table" not in q:
+        return []
+    fields = ", ".join(f"t.{f.strip()}" for f in ["id", *q["fields"].split(",")])
+    rows = cardRows(key, fields, q.get("where", ""), all_levels=not levels_only)
+    rows = [r for r in rows if q.get("keep") is None or q["keep"](r)]
+    for r in rows:
+        r["quiz"], r["label"] = key, cardLabel(r)
+    return rows
+
+
+def todayLocal() -> date:
+    return datetime.now(TIMEZONE).date()
+
+
+def localDate(value) -> date:
+    """A UTC answered_at value (datetime or text) -> the date in your time zone."""
+    moment = value if isinstance(value, datetime) else datetime.strptime(str(value)[:19], "%Y-%m-%d %H:%M:%S")
+    return moment.replace(tzinfo=timezone.utc).astimezone(TIMEZONE).date()
+
+
+def answersSince(days: int) -> list[dict]:
+    """Your logged answers from the last `days` days, oldest first (none for guests)."""
+    user_id = currentUserId()
+    if user_id is None:
+        return []
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
+    return query(
+        "SELECT quiz, card_id, correct, answered_at FROM answers "
+        "WHERE user_id = %s AND answered_at >= %s ORDER BY answered_at, id",
+        (user_id, since),
+    )
+
+
+def dailyStats() -> dict:
+    """Today's answer count vs the goal, and the streak of days the goal was met.
+    Today only breaks the streak once it's over, so an unfinished today doesn't reset it."""
+    per_day: dict[date, int] = {}
+    for r in answersSince(400):
+        day = localDate(r["answered_at"])
+        per_day[day] = per_day.get(day, 0) + 1
+    today, goal = todayLocal(), dailyGoal()
+    streak, day = 0, today
+    if per_day.get(today, 0) < goal:
+        day -= timedelta(days=1)
+    while per_day.get(day, 0) >= goal:
+        streak += 1
+        day -= timedelta(days=1)
+    return {"today": per_day.get(today, 0), "goal": goal, "streak": streak,
+            "goal_met": per_day.get(today, 0) >= goal}
+
+
+def recentMistakes() -> list[tuple[str, int]]:
+    """Cards whose latest answer in the last MISTAKES_DAYS days was wrong, newest first."""
+    latest: dict[tuple[str, int], tuple[bool, str]] = {}
+    for r in answersSince(MISTAKES_DAYS):
+        if r["card_id"] is not None and "table" in QUIZZES.get(r["quiz"], {}):
+            latest[(r["quiz"], r["card_id"])] = (bool(r["correct"]), str(r["answered_at"]))
+    wrong = [(key, when) for key, (correct, when) in latest.items() if not correct]
+    return [key for key, _ in sorted(wrong, key=lambda kw: kw[1], reverse=True)]
+
+
+def buildDailyItems(mode: str) -> list[list]:
+    """The cards for one session, as [quiz, card id] pairs.
+    "mix": DAILY_SESSION_SIZE cards from every quiz, weak cards more likely (weighted
+    random without repeats). "mistakes": the cards you recently got wrong."""
+    if mode == "mistakes":
+        return [list(key) for key in recentMistakes()[:DAILY_SESSION_SIZE]]
+    cards = [card for key in QUIZZES for card in quizCards(key)]
+    # Weighted sampling without replacement: weight = 1 - confidence, like the quizzes
+    ranked = sorted(cards, key=lambda c: random.random() ** (1 / max(1 - c["confidence"], 0.01)), reverse=True)
+    return [[c["quiz"], c["id"]] for c in ranked[:DAILY_SESSION_SIZE]]
+
+
+@app.context_processor
+def dailyBanner():
+    """On a quiz page opened from Heute lernen, the "card 5 / 20" bar at the top."""
+    plan = session.get("daily") if request.args.get("daily") else None
+    if not plan:
+        return {"daily_banner": None}
+    return {"daily_banner": {"position": plan.get("position", 0), "total": plan["total"]}}
+
+
+@app.route("/daily")
+def daily():
+    return render_template(
+        "daily.html", stats=dailyStats(), mistakes=len(recentMistakes()), session_size=DAILY_SESSION_SIZE,
+        active=session.get("daily"), done=bool(request.args.get("done")), empty=request.args.get("empty"),
+        mistakes_days=MISTAKES_DAYS,
+    )
+
+
+@app.route("/daily/start")
+def daily_start():
+    mode = "mistakes" if request.args.get("mode") == "mistakes" else "mix"
+    items = buildDailyItems(mode)
+    if not items:
+        return redirect(url_for("daily", empty=mode))
+    session["daily"] = {"items": items, "total": len(items), "position": 0, "mode": mode}
+    return redirect(url_for("daily_next"))
+
+
+@app.route("/daily/next")
+def daily_next():
+    """Go to the next card of the session, or back to the daily page when it's finished."""
+    plan = session.get("daily")
+    if not plan or not plan["items"]:
+        session.pop("daily", None)
+        return redirect(url_for("daily", done=1))
+    quiz, card_id = plan["items"].pop(0)
+    plan.setdefault("seen", []).append([quiz, card_id])
+    plan["position"] = plan["total"] - len(plan["items"])
+    session["daily"] = plan
+    return redirect(url_for(QUIZZES[quiz]["endpoint"], card=card_id, daily=1))
+
+
+# Quizzes you can skip in a session (e.g. Hören when you can't play sound right now).
+# A skipped card doesn't count; a card from another quiz is added to the end instead.
+SKIPPABLE_QUIZZES = ("listen",)
+
+
+@app.route("/daily/skip")
+def daily_skip():
+    """Skip the current card and add a replacement (not from a skippable quiz) to the end."""
+    plan = session.get("daily")
+    if not plan:
+        return redirect(url_for("daily"))
+    taken = {tuple(item) for item in plan["items"] + plan.get("seen", [])}
+    cards = [card for key in QUIZZES if key not in SKIPPABLE_QUIZZES for card in quizCards(key)
+             if (key, card["id"]) not in taken]
+    if cards:
+        # Same weighting as the quizzes: weaker cards are more likely
+        pick = random.choices(cards, weights=[max(1 - c["confidence"], 0.01) for c in cards])[0]
+        plan["items"].append([pick["quiz"], pick["id"]])
+    else:
+        plan["total"] -= 1  # nothing left to add (very unlikely), so the session is one card shorter
+    session["daily"] = plan
+    return redirect(url_for("daily_next"))
+
+
+@app.route("/daily/stop")
+def daily_stop():
+    session.pop("daily", None)
+    return redirect(url_for("daily"))
+
+
+@app.route("/progress")
+def progress():
+    """Fortschritt: answers per day, accuracy per quiz, weakest cards."""
+    today = todayLocal()
+    days = [today - timedelta(days=i) for i in range(13, -1, -1)]
+    per_day = {d: {"date": d, "total": 0, "right": 0} for d in days}
+    per_quiz: dict[str, dict] = {}
+    for r in answersSince(30):
+        day = localDate(r["answered_at"])
+        if day in per_day:
+            per_day[day]["total"] += 1
+            per_day[day]["right"] += int(r["correct"])
+        stats = per_quiz.setdefault(r["quiz"], {"total": 0, "right": 0})
+        stats["total"] += 1
+        stats["right"] += int(r["correct"])
+
+    quiz_rows = [
+        {"title": QUIZZES[key]["title"], "endpoint": QUIZZES[key]["endpoint"], **per_quiz[key]}
+        for key in QUIZZES if key in per_quiz
+    ]
+    weakest = sorted(
+        (c for key in QUIZZES for c in quizCards(key, levels_only=False) if c["confidence"] < 0.5),
+        key=lambda c: c["confidence"],
+    )[:15]
+    for c in weakest:
+        c["quiz_title"] = QUIZZES[c["quiz"]]["title"]
+        c["endpoint"] = QUIZZES[c["quiz"]]["endpoint"]
+
+    return render_template(
+        "progress.html", stats=dailyStats(), days=list(per_day.values()),
+        max_day=max([d["total"] for d in per_day.values()] + [1]), quiz_rows=quiz_rows,
+        weakest=weakest, mistakes=len(recentMistakes()), mistakes_days=MISTAKES_DAYS,
+    )
+
+
+@app.route("/settings")
+def settings():
+    return render_template(
+        "settings.html", decay_enabled=getSetting("decay_enabled") == "1", levels=LEVELS,
+        active_levels=activeLevels(), daily_goal=dailyGoal(),
+        decay_threshold=DECAY_THRESHOLD, decay_amount=DECAY_AMOUNT,
+    )
+
+
+@app.route("/api/settings", methods=["POST"])
+def api_settings():
+    """Change settings. JSON with any of:
+    {"decay_enabled": true, "levels": ["A1", "A2"], "daily_goal": 20}"""
+    if currentUserId() is None:
+        return jsonify({"error": "log in to save settings"}), 403
+    data = request.get_json(silent=True) or {}
+    if "levels" in data:
+        levels = [lvl for lvl in LEVELS if lvl in (data["levels"] or [])]
+        if not levels:
+            return jsonify({"error": "pick at least one level"}), 400
+        setSetting("levels", ",".join(levels))
+    if "daily_goal" in data:
+        try:
+            goal = int(data["daily_goal"])
+        except (TypeError, ValueError):
+            goal = 0
+        if not 1 <= goal <= 500:
+            return jsonify({"error": "daily goal must be between 1 and 500"}), 400
+        setSetting("daily_goal", str(goal))
+    if "decay_enabled" in data:
+        setSetting("decay_enabled", "1" if data["decay_enabled"] else "0")
+    return jsonify({"decay_enabled": getSetting("decay_enabled") == "1",
+                    "levels": activeLevels(), "daily_goal": dailyGoal()})
+
+
+# Only start Flask's dev server when running "python app.py" directly.
+# Gunicorn imports this file and serves `app` itself, so it must not call app.run().
+if __name__ == "__main__":
+    app.run(debug=True)

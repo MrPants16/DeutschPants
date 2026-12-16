@@ -1,0 +1,123 @@
+{#
+  Cheat sheet: how German letters sound, compared to English.
+  Use with {% include "partials/sounds.html" %}. Styles are in css/cards.css
+  (.cheat-box, .cheat-table, .cheat-list, .sound-section).
+  Each section folds open/closed; the first one starts open.
+#}
+<section class="cheat-sheet">
+    <h3 class="cheat-title">Spickzettel: Aussprache</h3>
+    <div class="cheat-box">
+
+        <details class="sound-section" open>
+            <summary>Diphthongs (vowel pairs)</summary>
+            <div class="table-wrap">
+                <table class="cheat-table">
+                    <thead><tr><th>Letters</th><th>Sounds like</th><th>Examples</th></tr></thead>
+                    <tbody>
+                        <tr><td class="hl">ei / ai</td><td>“eye”</td><td>bei (at), das Ei (egg), der Mai (May)</td></tr>
+                        <tr><td class="hl">au</td><td>“ow” as in cow</td><td>auch (also), das Auge (eye), aus (out of)</td></tr>
+                        <tr><td class="hl">eu / äu</td><td>“oy” as in boy</td><td>neu (new), Europa, Häuser (houses)</td></tr>
+                        <tr><td class="hl">ie</td><td>“ee”</td><td>nie (never), bieten (offer), Sie (you)</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="rhythm"><b>ei vs. ie:</b> say the <b>second</b> letter’s English name. ei &rarr; “eye”, ie &rarr; “ee”. This is the mix-up English speakers make most.</p>
+        </details>
+
+        <details class="sound-section">
+            <summary>Single vowels</summary>
+            <div class="table-wrap">
+                <table class="cheat-table">
+                    <thead><tr><th>Letter</th><th>Long</th><th>Short</th></tr></thead>
+                    <tbody>
+                        <tr><td class="hl">a</td><td>“ah” as in father: Vater, fahren, Bahn</td><td>quick “ah”: Mann, Stadt, Wasser</td></tr>
+                        <tr><td class="hl">e</td><td>“ay” without the glide: Tee, sehen, Leben</td><td>“eh” as in bed: Bett, essen, Fenster</td></tr>
+                        <tr><td class="hl">i</td><td>“ee”: ihr, mir, Kino</td><td>“i” as in sit: bin, Zimmer, Wind</td></tr>
+                        <tr><td class="hl">o</td><td>“oh” without the glide: Brot, Boot, wohnen</td><td>“o” as in hot: Post, kommen, Sonne</td></tr>
+                        <tr><td class="hl">u</td><td>“oo” as in food: gut, Schule, Bruder</td><td>“oo” as in put: Mutter, und, Hund</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="rhythm">An unstressed final <b>-e</b> is a soft “uh”: Katz<b>e</b>, bitt<b>e</b>, ich hab<b>e</b>.</p>
+        </details>
+
+        <details class="sound-section">
+            <summary>Umlauts</summary>
+            <div class="table-wrap">
+                <table class="cheat-table">
+                    <thead><tr><th>Letter</th><th>Long</th><th>Short</th><th>How to make it</th></tr></thead>
+                    <tbody>
+                        <tr><td class="hl">ä</td><td>Bär, Käse, spät</td><td>Äpfel, kälter, Hände</td><td>long = “air” without the r, short = “eh”</td></tr>
+                        <tr><td class="hl">ö</td><td>schön, Öl, Brötchen</td><td>können, möchte, Köln</td><td>say “eh” with rounded lips (like <i>fur</i> without the r)</td></tr>
+                        <tr><td class="hl">ü</td><td>für, müde, Tür</td><td>müssen, Hütte, Glück</td><td>say “ee” with rounded lips</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </details>
+
+        <details class="sound-section">
+            <summary>Long or short? (usually)</summary>
+            <div class="table-wrap">
+                <table class="cheat-table">
+                    <thead><tr><th>Clue</th><th>Vowel is</th><th>Examples</th></tr></thead>
+                    <tbody>
+                        <tr><td class="hl">vowel + one consonant</td><td>long</td><td>Tag, Tür, schön</td></tr>
+                        <tr><td class="hl">doubled vowel (aa, ee, oo)</td><td>long</td><td>Haar, Tee, Boot</td></tr>
+                        <tr><td class="hl">vowel + silent h</td><td>long</td><td>Zahl, sehr, Uhr</td></tr>
+                        <tr><td class="hl">ß follows</td><td>long</td><td>Straße, groß, weiß</td></tr>
+                        <tr><td class="hl">vowel + double or 2+ consonants</td><td>short</td><td>Mann, Bett, Hund, Stadt</td></tr>
+                        <tr><td class="hl">ss follows</td><td>short</td><td>muss, Fluss</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="rhythm">These are tendencies, not laws. Small words like <i>das, es, in, mit, an, bis</i> are short despite having one consonant.</p>
+        </details>
+
+        <details class="sound-section">
+            <summary>Consonants</summary>
+            <div class="table-wrap">
+                <table class="cheat-table">
+                    <thead><tr><th>Letters</th><th>Sounds like</th><th>Examples</th></tr></thead>
+                    <tbody>
+                        <tr><td class="hl">ch</td><td>after <b>a, o, u, au</b>: throaty, like Scottish “lo<b>ch</b>”</td><td>Bach, auch, Buch, noch</td></tr>
+                        <tr><td class="hl">ch</td><td>everywhere else: soft hiss, like the “h” in <b>h</b>uge</td><td>ich, nicht, Milch, Mädchen, richtig</td></tr>
+                        <tr><td class="hl">chs</td><td>“ks”</td><td>sechs, wachsen</td></tr>
+                        <tr><td class="hl">sch</td><td>“sh”</td><td>Schule, Tisch, schön</td></tr>
+                        <tr><td class="hl">sp / st</td><td>at the <b>start</b> of a word (or word part): “shp” / “sht”</td><td>spielen, Straße, verstehen</td></tr>
+                        <tr><td class="hl">sp / st</td><td>anywhere else: like English</td><td>Fenster, ist, Wespe</td></tr>
+                        <tr><td class="hl">s</td><td>before a vowel: “z”; at the end or before a consonant: “s”</td><td>Sonne, sehen &middot; das, ist</td></tr>
+                        <tr><td class="hl">z / tz</td><td>“ts” as in cats</td><td>Zeit, zwei, Katze</td></tr>
+                        <tr><td class="hl">w</td><td>English “v”</td><td>Wasser, wohnen, wie</td></tr>
+                        <tr><td class="hl">v</td><td>usually English “f” (“v” in loanwords)</td><td>Vater, viel, von &middot; Vase, Klavier</td></tr>
+                        <tr><td class="hl">j</td><td>English “y”</td><td>ja, Jahr, Jacke</td></tr>
+                        <tr><td class="hl">r</td><td>at the back of the throat (a soft gargle); after a vowel at the end of a syllable it softens to “uh”</td><td>rot, Reise &middot; Bruder (“BROO-duh”), mir, der</td></tr>
+                        <tr><td class="hl">ß</td><td>“ss”</td><td>Straße, groß, heißen</td></tr>
+                        <tr><td class="hl">qu</td><td>“kv”</td><td>Quelle, bequem</td></tr>
+                        <tr><td class="hl">pf</td><td>p and f together</td><td>Apfel, Pferd</td></tr>
+                        <tr><td class="hl">ng</td><td>as in si<b>ng</b>er, never fi<b>ng</b>er</td><td>singen, lang, Übung</td></tr>
+                        <tr><td class="hl">-tion</td><td>“tsyohn”</td><td>Information, Station</td></tr>
+                        <tr><td class="hl">th</td><td>plain “t”</td><td>Theater, Thema</td></tr>
+                        <tr><td class="hl">h</td><td>said at the start of a word, silent after a vowel (it makes the vowel long)</td><td>Haus, Hund &middot; sehr, Uhr</td></tr>
+                        <tr><td class="hl">b / d / g</td><td>at the <b>end</b> of a word or syllable: “p” / “t” / “k”</td><td>gelb (“gelp”), Hund (“hunt”), Tag (“tahk”)</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </details>
+
+        <details class="sound-section">
+            <summary>Common mistakes</summary>
+            <ul class="cheat-list">
+                <li><b>ü as “oo”:</b> müde is “MEE-duh” with round lips, not “MOO-duh”.</li>
+                <li><b>ie as “eye”:</b> Sie is “zee”, not “zeye”.</li>
+                <li><b>ei as “ee”:</b> nein is “nine”, and Mai is “my”.</li>
+                <li><b>Gliding long vowels:</b> English says “oh” as “oh-w”. German Boot and Tee stay flat and pure.</li>
+                <li><b>w as English w:</b> Wasser is “VAH-ser”, not “WAH-ter”.</li>
+                <li><b>v as English v:</b> Vater is “FAH-tuh”, and viel is “feel”.</li>
+                <li><b>z as English z:</b> zwei is “tsvai”, not “zwai”.</li>
+                <li><b>Forgetting sp/st:</b> Straße starts “shtrah-”, and spielen starts “shpee-”.</li>
+                <li><b>ch as “k”:</b> Milch and ich are soft hisses, never “milk” or “ick”.</li>
+            </ul>
+        </details>
+
+    </div>
+</section>

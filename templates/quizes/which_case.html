@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "partials/grammar_sheet.html" import grammar_sheet with context %}
+
+{% block title %}Welcher Fall? | DeutschPants{% endblock %}
+
+{% block css %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/cards.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/cases.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/grammar.css') }}">
+{% endblock %}
+
+{% block main %}
+    <h2 class="page-title">Welcher Fall?</h2>
+
+    <div class="cards">
+        {% if word %}
+            <div class="card" id="card" data-id="{{ word.id }}" data-next-url="{{ url_for('next_which_case') }}">
+                <p class="case-label">Which case is the highlighted part?</p>
+                {# The sentence, with the phrase to identify highlighted #}
+                <p class="card-front case-front" id="card-front">{{ word.before }}<mark class="case-phrase">{{ word.phrase }}</mark>{{ word.after }}</p>
+                <p class="case-english" id="case-english">{{ word.english }}</p>
+
+                <div class="case-choices">
+                    {% for case in cases %}
+                        <button class="case-btn case-name-btn" data-case="{{ case }}" onclick="guessWhichCase(this)">{{ case }}</button>
+                    {% endfor %}
+                </div>
+
+                <div class="feedback" id="feedback" hidden>
+                    <button class="next-btn" id="next-btn" onclick="loadNextCard()">Next</button>
+                    <p class="feedback-text" id="feedback-text"></p>
+                    <p class="feedback-english" id="feedback-reason"></p>
+                </div>
+
+                <p class="confidence">Confidence: <span id="card-confidence">{{ word.confidence }}</span></p>
+            </div>
+        {% else %}
+            <p class="page-title">No case sentences yet.</p>
+        {% endif %}
+    </div>
+
+    <section class="cheat-sheet">
+        <h3 class="cheat-title">Spickzettel</h3>
+        <div class="cheat-box">
+            <div class="table-wrap">
+                <table class="cheat-table">
+                    <thead><tr><th>Case</th><th>Question</th><th>Used for</th><th>Example</th></tr></thead>
+                    <tbody>
+                        <tr><td class="hl">Nominativ</td><td>Wer? Was?</td><td>the subject; after sein, werden</td><td><b>Der Hund</b> schläft.</td></tr>
+                        <tr><td class="hl">Akkusativ</td><td>Wen? Was?</td><td>the direct object; after für, durch, ohne, gegen, um; es gibt; movement with in/auf/an (wohin?)</td><td>Ich sehe <b>den Hund</b>.</td></tr>
+                        <tr><td class="hl">Dativ</td><td>Wem?</td><td>the indirect object (to whom); after mit, bei, von, zu, aus, nach, seit; helfen, danken, gehören, gefallen; location with in/auf/an (wo?)</td><td>Ich gebe <b>dem Hund</b> Wasser.</td></tr>
+                        <tr><td class="hl">Genitiv</td><td>Wessen?</td><td>possession (of the ..., ...'s); after wegen, trotz, während, statt</td><td>der Name <b>des Hundes</b></td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="table-wrap">
+                <table class="cheat-table case-table">
+                    <thead><tr><th>Article</th><th>der-word</th><th>die-word</th><th>das-word</th><th>plural</th></tr></thead>
+                    <tbody>
+                        <tr><td class="hl">Nominativ</td><td>der / ein</td><td>die / eine</td><td>das / ein</td><td>die</td></tr>
+                        <tr><td class="hl">Akkusativ</td><td class="changed">den / einen</td><td>die / eine</td><td>das / ein</td><td>die</td></tr>
+                        <tr><td class="hl">Dativ</td><td class="changed">dem / einem</td><td class="changed">der / einer</td><td class="changed">dem / einem</td><td class="changed">den (+n)</td></tr>
+                        <tr><td class="hl">Genitiv</td><td class="changed">des / eines (+s)</td><td class="changed">der / einer</td><td class="changed">des / eines (+s)</td><td class="changed">der</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="rhythm">Quick clue: <b>dem</b> or <b>einem</b> is always Dativ, <b>den</b> + singular is Akkusativ, <b>des</b> is always Genitiv. A <b>der</b> on a feminine noun is Dativ or Genitiv.</p>
+        </div>
+    </section>
+
+    {{ grammar_sheet(["prep_cases", "im_ins", "nach_zu", "relative_clauses", "genitive_prepositions"], level=word.level if word else none) }}
+{% endblock %}
+
+{% block js %}
+    <script src="{{ url_for('static', filename='js/cards.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/which_case.js') }}"></script>
+{% endblock %}

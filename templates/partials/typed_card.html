@@ -1,0 +1,47 @@
+{#
+  Flash card where you type the answer. Used with js/cards.js + js/translate.js
+  (Übersetzen, Vokabeln, Hören, Plural).
+
+    word        the first card (dict from the server), or None
+    next_url    API for the next card
+    check_url   API that checks an answer
+    front_field which field of the card goes on the front
+    front_class extra class for the front text
+    placeholder hint text in the input box
+    empty       message when there are no cards
+
+  Anything inside {% call %} ... {% endcall %} goes under the front text
+  (e.g. the Hören play buttons).
+#}
+{% from "partials/umlaut_buttons.html" import umlaut_buttons %}
+{% macro typed_card(word, next_url, check_url, front_field="english", front_class="",
+                    placeholder="Auf Deutsch...", empty="No cards yet.") %}
+<div class="cards">
+    {% if word %}
+        <div class="card" id="card" data-id="{{ word.id }}" data-front-field="{{ front_field }}"
+             data-next-url="{{ next_url }}" data-check-url="{{ check_url }}">
+            <p class="card-front {{ front_class }}" id="card-front">{{ word[front_field] }}</p>
+
+            {% if caller %}{{ caller() }}{% endif %}
+
+            <form class="translate-form" id="translate-form" onsubmit="checkTranslation(event)">
+                <input class="translate-input" id="translate-input" type="text" autocomplete="off"
+                       spellcheck="false" lang="de" placeholder="{{ placeholder }}" autofocus>
+                {{ umlaut_buttons("translate-input") }}
+                <button class="translate-check-btn" id="check-btn" type="submit">Check</button>
+            </form>
+
+            <div class="feedback" id="feedback" hidden>
+                <button class="next-btn" id="next-btn" onclick="loadNextCard()">Next</button>
+                <p class="feedback-text" id="feedback-text"></p>
+                <p class="feedback-english" id="feedback-german"></p>
+                <p class="feedback-english" id="feedback-meaning"></p>
+            </div>
+
+            <p class="confidence">Confidence: <span id="card-confidence">{{ word.confidence }}</span></p>
+        </div>
+    {% else %}
+        <p class="page-title">{{ empty }}</p>
+    {% endif %}
+</div>
+{% endmacro %}

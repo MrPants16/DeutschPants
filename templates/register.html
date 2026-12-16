@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block title %}Registrieren (Sign up) | DeutschPants{% endblock %}
+
+{% block css %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+{% endblock %}
+
+{% block main %}
+    <div class="auth">
+        <h2>Registrieren <span class="en">(Sign up)</span></h2>
+        <p class="auth-intro">
+            Create a free account to save your progress: your confidence for every card, your answers,
+            your daily streak and your settings. All you need is a username and a password.
+        </p>
+
+        {% if error %}<p class="auth-error" role="alert">{{ error }}</p>{% endif %}
+
+        <form method="post" class="auth-form" autocomplete="on">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <label for="username">Benutzername <span class="en">(Username)</span></label>
+            <input id="username" name="username" type="text" value="{{ username }}" required
+                   minlength="3" maxlength="30" pattern="[A-Za-z0-9_.\-]{3,30}"
+                   autocomplete="username" autocapitalize="none" spellcheck="false" autofocus>
+            <p class="hint">3–30 characters: letters a–z, numbers, and _ . - (no spaces). Not case sensitive.</p>
+
+            <label for="password">Passwort <span class="en">(Password)</span></label>
+            <input id="password" name="password" type="password" required
+                   minlength="{{ password_min }}" maxlength="{{ password_max }}" autocomplete="new-password">
+            <p class="hint">At least {{ password_min }} characters. A few random words make a strong, easy-to-remember password.</p>
+
+            <label for="password2">Passwort wiederholen <span class="en">(Repeat password)</span></label>
+            <input id="password2" name="password2" type="password" required
+                   minlength="{{ password_min }}" maxlength="{{ password_max }}" autocomplete="new-password">
+
+            <button type="submit" class="auth-btn">Konto erstellen <span class="en">(Create account)</span></button>
+        </form>
+
+        <p class="auth-switch">
+            Schon ein Konto? <span class="en">(Already have an account?)</span>
+            <a href="{{ url_for('accounts.login') }}">Anmelden <span class="en">(Log in)</span></a>
+        </p>
+
+        <details class="privacy">
+            <summary>Datenschutz <span class="en">(Privacy)</span>: what we store</summary>
+            <ul>
+                <li><b>Stored:</b> your username, a secure hash of your password (never the password itself),
+                    the date you signed up, and your own progress, answers and settings.</li>
+                <li><b>Not stored:</b> no email, no real name, no IP address history, no tracking or ads.
+                    The only cookie keeps you logged in.</li>
+                <li><b>Failed logins:</b> to stop password guessing, failed attempts are counted with a scrambled
+                    (hashed) version of your IP address and deleted after 24 hours.</li>
+                <li><b>Translations:</b> text you type into Übersetzen (Translate) and Übersetzer (Translator) is sent
+                    to DeepL to check or translate it. Your username or account is never sent to DeepL.</li>
+                <li><b>Your control:</b> in Einstellungen (Settings) you can download all your data or delete your
+                    account, which removes everything linked to it.</li>
+            </ul>
+        </details>
+    </div>
+{% endblock %}

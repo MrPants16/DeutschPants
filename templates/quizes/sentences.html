@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "partials/grammar_sheet.html" import grammar_sheet with context %}
+
+{% block title %}Sentences | DeutschPants{% endblock %}
+
+{% block css %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/cards.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/grammar.css') }}">
+{% endblock %}
+
+{% block main %}
+    <h2 class="page-title">Sätze</h2>
+
+    <div class="cards">
+        {% if word %}
+            <div class="card" id="card" data-id="{{ word.id }}" data-next-url="{{ url_for('next_word') }}">
+                <p class="card-front" id="card-front">{{ word.german }}</p>
+                <p class="card-back" id="card-back" hidden>{{ word.english }}</p>
+                <button class="show-btn" id="show-btn" onclick="showAnswer()">Show</button>
+                <p class="confidence">Confidence: <span id="card-confidence">{{ word.confidence }}</span></p>
+                <div class="ratings">
+                    {% for rating in range(1, 6) %}
+                        <button onclick="rateWord({{ rating }})">{{ rating }}</button>
+                    {% endfor %}
+                </div>
+            </div>
+        {% else %}
+            <p class="page-title">No words yet.</p>
+        {% endif %}
+    </div>
+
+    {{ grammar_sheet(["word_order", "du_sie", "kein_nicht", "weil_denn", "konjunktiv1", "participles", "connectors", "relative_clauses", "konjunktiv2"], level=word.level if word else none) }}
+{% endblock %}
+
+{% block js %}
+    <script src="{{ url_for('static', filename='js/cards.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}Grammatik | DeutschPants{% endblock %}
+
+{% block css %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/cards.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/grammar.css') }}">
+{% endblock %}
+
+{% block main %}
+    <h2 class="page-title">Grammatik</h2>
+    <p class="grammar-intro">
+        Each rule has the rule itself, <b>Warum?</b> (why German works that way), <b>Merke</b> (tricks and common
+        mistakes) and <b>Beispiele</b>. Start with A1 and add the next level when it feels easy.
+    </p>
+
+    {# Level filter: hides rules of the levels you switch off (remembered in this browser) #}
+    <div class="level-filter" id="level-filter">
+        {% for level in levels %}
+            <button type="button" class="level-tag level-{{ level|lower }} active" data-level="{{ level }}"
+                    onclick="toggleGrammarLevel(this)">{{ level }}</button>
+        {% endfor %}
+    </div>
+
+    {# Contents: jump to any rule #}
+    <div class="grammar-toc">
+        {% for group, rules in groups %}
+            <div class="toc-group">
+                <h3>{{ group }}</h3>
+                <ul>
+                    {% for rule in rules %}
+                        <li data-level="{{ rule.level }}">
+                            <a href="#{{ rule.slug }}">{{ rule.title }}</a>
+                            <span class="level-tag level-{{ rule.level|lower }}">{{ rule.level }}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endfor %}
+    </div>
+
+    {% for group, rules in groups %}
+        <h2 class="group-title" data-group>{{ group }}</h2>
+        {% for rule in rules %}
+            <section class="rule rule-card" id="{{ rule.slug }}" data-level="{{ rule.level }}">
+                <div class="rule-head">
+                    <h3>{{ rule.title }}</h3>
+                    <span class="level-tag level-{{ rule.level|lower }}">{{ rule.level }}</span>
+                </div>
+                {% include "partials/grammar/" ~ rule.slug ~ ".html" %}
+                <a class="back-top" href="#">&uarr; nach oben</a>
+            </section>
+        {% endfor %}
+    {% endfor %}
+{% endblock %}
+
+{% block js %}
+    <script src="{{ url_for('static', filename='js/grammar.js') }}"></script>
+{% endblock %}

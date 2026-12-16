@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% from "partials/grammar_sheet.html" import grammar_sheet with context %}
+{% from "partials/umlaut_buttons.html" import umlaut_buttons %}
+
+{% block title %}Verb Endings | DeutschPants{% endblock %}
+
+{% block css %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/cards.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/verbs.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/grammar.css') }}">
+{% endblock %}
+
+{% block main %}
+    <h2 class="page-title">Verbendungen</h2>
+
+    <div class="cards">
+        {% if word %}
+            <div class="card" id="card" data-id="{{ word.id }}" data-person="{{ word.person }}" data-next-url="{{ url_for('next_verb') }}">
+                <p class="card-front" id="card-front">{{ word.infinitive }}</p>
+                <p class="verb-person" id="card-person">{{ word.person }}</p>
+
+                <form class="verb-form" id="verb-form" onsubmit="checkVerb(event)">
+                    <input class="verb-input" id="verb-input" type="text" autocomplete="off"
+                           autocapitalize="off" spellcheck="false" placeholder="Type the Verb..." autofocus>
+                    <button class="check-btn" id="check-btn" type="submit">Check</button>
+                </form>
+                {{ umlaut_buttons("verb-input") }}
+
+                <div class="feedback" id="feedback" hidden>
+                    <button class="next-btn" id="next-btn" onclick="loadNextCard()">Next</button>
+                    <p class="feedback-text" id="feedback-text"></p>
+                    <p class="feedback-english" id="feedback-english"></p>
+                </div>
+
+                <p class="confidence">Confidence: <span id="card-confidence">{{ word.confidence }}</span></p>
+            </div>
+        {% else %}
+            <p class="page-title">No Verbs yet.</p>
+        {% endif %}
+    </div>
+
+    <section class="cheat-sheet">
+        <h3 class="cheat-title">Spickzettel</h3>
+        <div class="verb-cheat">
+            <p class="cheat-intro">Take the infinitive, drop <b>-en</b> to get the stem, then add the ending.</p>
+
+            <div class="table-wrap">
+                <table class="endings-table">
+                    <thead>
+                        <tr>
+                            <th>Person</th>
+                            <th>Ending</th>
+                            <th>machen</th>
+                            <th>lernen</th>
+                            <th>arbeiten</th>
+                            <th>English</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>ich</td><td class="ending">-e</td><td>mache</td><td>lerne</td><td>arbeite</td><td>I make</td></tr>
+                        <tr><td>du</td><td class="ending">-st</td><td>machst</td><td>lernst</td><td>arbeitest</td><td>you make</td></tr>
+                        <tr><td>er/sie/es</td><td class="ending">-t</td><td>macht</td><td>lernt</td><td>arbeitet</td><td>he/she/it makes</td></tr>
+                        <tr><td>wir</td><td class="ending">-en</td><td>machen</td><td>lernen</td><td>arbeiten</td><td>we make</td></tr>
+                        <tr><td>ihr</td><td class="ending">-t</td><td>macht</td><td>lernt</td><td>arbeitet</td><td>you all make</td></tr>
+                        <tr><td>sie/Sie</td><td class="ending">-en</td><td>machen</td><td>lernen</td><td>arbeiten</td><td>they / formal you make</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <p class="rhythm">Rhythm to chant: <b>e, st, t, en, t, en</b></p>
+
+            <div class="cheat-notes">
+                <div>
+                    <h4>Shortcuts</h4>
+                    <ul>
+                        <li><b>-en</b> = wir, sie/Sie (same as the infinitive)</li>
+                        <li><b>-t</b> = er/sie/es and ihr</li>
+                        <li><b>-st</b> = du only</li>
+                        <li><b>-e</b> = ich only</li>
+                    </ul>
+                </div>
+                <div>
+                    <h4>Quirks</h4>
+                    <ul>
+                        <li>Stem ends in <b>-t</b> or <b>-d</b> (arbeiten, finden): extra e before -st and -t &rarr; du arbeit<b>est</b>, er arbeit<b>et</b>, ihr arbeit<b>et</b></li>
+                        <li>Stem ends in <b>-s</b>, <b>-ß</b>, <b>-z</b> (heißen, tanzen): du drops the s &rarr; du heiß<b>t</b>, du tanz<b>t</b></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {{ grammar_sheet(["haben_sein", "modal_verbs", "separable_verbs", "reflexive_verbs"], level=word.level if word else none) }}
+{% endblock %}
+
+{% block js %}
+    <script src="{{ url_for('static', filename='js/cards.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/verbs.js') }}"></script>
+{% endblock %}

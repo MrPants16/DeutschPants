@@ -1,0 +1,7 @@
+flask
+python-dotenv
+deepl
+pymysql
+cryptography
+gunicorn
+tzdata

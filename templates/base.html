@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}DeutschPants{% endblock %}</title>
+    {# base.js sends this with every POST; the server rejects POSTs without it #}
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+    {% block css %}{% endblock %}
+</head>
+{# data-daily: this page is part of a Heute lernen session, so "Next" continues the session #}
+<body data-daily="{{ '1' if daily_banner }}">
+    <header>
+        <h1>DeutschPants</h1>
+        <nav>
+            {% for endpoint, label in [
+                ("index", "Startseite"),
+                ("daily", "Heute lernen"),
+                ("progress", "Fortschritt"),
+                ("grammar", "Grammatik"),
+                ("translator", "Übersetzer"),
+                ("all_words", "Alle Wörter"),
+                ("settings", "Einstellungen"),
+            ] %}
+                <a href="{{ url_for(endpoint) }}" class="{{ 'active' if request.endpoint == endpoint }}">{{ label }}</a>
+            {% endfor %}
+        </nav>
+        <div class="account-bar">
+            {% if current_user %}
+                <span class="account-name">{{ current_user.username }}</span>
+                <form method="post" action="{{ url_for('accounts.logout') }}" class="inline-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="link-btn">Abmelden</button>
+                </form>
+            {% else %}
+                <span class="account-name guest">Gast</span>
+                <a href="{{ url_for('accounts.login') }}">Anmelden</a>
+                <a href="{{ url_for('accounts.register') }}">Registrieren</a>
+            {% endif %}
+        </div>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <p class="flash flash-{{ category }}">{{ message }}</p>
+        {% endfor %}
+    {% endwith %}
+
+    {% if daily_banner %}
+        <div class="daily-banner">
+            <span>Heute lernen: card <b>{{ daily_banner.position }}</b> / {{ daily_banner.total }}</span>
+            <span class="daily-banner-bar">
+                <span style="width: {{ (daily_banner.position / daily_banner.total * 100)|round|int }}%"></span>
+            </span>
+            <a href="{{ url_for('daily_stop') }}">Stop</a>
+        </div>
+    {% endif %}
+
+    <main>
+        {% block main %}{% endblock %}
+    </main>
+
+    <footer>
+        <p>&copy; DeutschPants</p>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/base.js') }}"></script>
+    {% block js %}{% endblock %}
+</body>
+</html>

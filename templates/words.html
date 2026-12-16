@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}Alle Wörter | DeutschPants{% endblock %}
+
+{% block css %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/words.css') }}">
+{% endblock %}
+
+{% block main %}
+    {# One confidence cell: a bar + the number, or a dash if you've never answered that card #}
+    {% macro score(value) %}
+        {% if value is none %}
+            <td class="score unseen" title="Not practised yet (counts as {{ default_confidence }})">–</td>
+        {% else %}
+            {% set band = "low" if value < 0.4 else ("high" if value >= 0.75 else "mid") %}
+            <td class="score">
+                <div class="confidence-bar"><div class="confidence-fill {{ band }}" style="width: {{ (value * 100)|round|int }}%"></div></div>
+                <span class="confidence-value">{{ "%.2f"|format(value) }}</span>
+            </td>
+        {% endif %}
+    {% endmacro %}
+
+    <h2 class="page-title">Alle Wörter</h2>
+
+    {% if current_user %}
+        <p class="page-intro">
+            Your confidence for every card in each quiz. <b>–</b> means you haven't practised it yet.
+            The level buttons start with the levels picked in <a href="{{ url_for('settings') }}">Einstellungen</a>.
+        </p>
+    {% else %}
+        {% set prompt_text = "Every card on the site. Your confidence for each one is shown here once you have an account." %}
+        {% include "partials/login_prompt.html" %}
+    {% endif %}
+
+    {# Level filter: which levels' cards are listed (words.js) #}
+    <div class="level-filter" id="level-filter" data-active="{{ active_levels|join(',') }}">
+        {% for level in levels %}
+            <button type="button" class="level-tag level-{{ level|lower }}" data-level="{{ level }}">{{ level }}</button>
+        {% endfor %}
+    </div>
+
+    {% for t in tables %}
+        <h2 class="page-title section-title">{{ t.title }} (<span class="row-count">{{ t.rows|length }}</span>)</h2>
+        <p class="empty-note" hidden>No cards at these levels.</p>
+
+        <table class="words-table compact">
+            <thead>
+                <tr>
+                    <th>Level</th>
+                    {% if t.key == "words" %}
+                        <th>German</th><th>English</th>
+                    {% elif t.key == "der" %}
+                        <th>Word</th><th>Plural</th><th>English</th>
+                    {% elif t.key == "verbs" %}
+                        <th>Infinitive</th><th>English</th>
+                    {% else %}
+                        <th>Sentence</th><th>English</th><th>Case</th>
+                    {% endif %}
+                    {% if current_user %}
+                        {% for quiz in t.quizzes %}<th class="score-head">{{ quiz }}</th>{% endfor %}
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in t.rows %}
+                    <tr data-level="{{ row.level }}">
+                        <td><span class="level-tag level-{{ row.level|lower }}">{{ row.level }}</span></td>
+                        {% if t.key == "words" %}
+                            <td>{{ row.german }}</td>
+                            <td class="soft">{{ row.english }}</td>
+                        {% elif t.key == "der" %}
+                            <td><span class="article-tag article-{{ row.article }}">{{ row.article }}</span> {{ row.word }}</td>
+                            <td class="soft">{{ row.plural or "–" }}</td>
+                            <td class="soft">{{ row.english }}</td>
+                        {% elif t.key == "verbs" %}
+                            <td>{{ row.infinitive }}</td>
+                            <td class="soft">{{ row.english }}</td>
+                        {% else %}
+                            {% set before, rest = (row.sentence.split("[", 1) + [""])[:2] %}
+                            {% set phrase, after = (rest.split("]", 1) + [""])[:2] %}
+                            <td>{{ before }}<b class="case-phrase">{{ phrase }}</b>{{ after }}</td>
+                            <td class="soft">{{ row.english }}</td>
+                            <td><span class="case-tag case-{{ row.grammatical_case|lower }}">{{ row.grammatical_case }}</span></td>
+                        {% endif %}
+                        {% if current_user %}
+                            {% for value in row.scores %}{{ score(value) }}{% endfor %}
+                        {% endif %}
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endfor %}
+{% endblock %}
+
+{% block js %}
+    <script src="{{ url_for('static', filename='js/words.js') }}"></script>
+{% endblock %}

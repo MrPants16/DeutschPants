@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "partials/umlaut_buttons.html" import umlaut_buttons %}
+
+{% block title %}Übersetzer | DeutschPants{% endblock %}
+
+{% block css %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/translator.css') }}">
+{% endblock %}
+
+{% block main %}
+    <h2 class="page-title">Übersetzer</h2>
+
+    <div class="translator">
+        {# Direction: German -> English or English -> German. The swap button flips it. #}
+        <div class="translator-direction">
+            <span class="lang" id="from-lang">Deutsch</span>
+            <button type="button" class="swap-btn" id="swap-btn" onclick="swapDirection()"
+                    title="Swap languages" aria-label="Swap languages">&#8644;</button>
+            <span class="lang" id="to-lang">English</span>
+        </div>
+
+        <div class="translator-panes">
+            <div class="pane">
+                <textarea id="translator-input" class="translator-text" lang="de"
+                          maxlength="{{ max_chars }}" placeholder="Text auf Deutsch eingeben..." autofocus></textarea>
+                <div class="pane-footer">
+                    <span class="char-count" id="char-count">0 / {{ max_chars }}</span>
+                    {{ umlaut_buttons("translator-input") }}
+                    <button type="button" class="clear-btn" onclick="clearTranslator()">Clear</button>
+                </div>
+            </div>
+
+            <div class="pane">
+                <textarea id="translator-output" class="translator-text output" lang="en"
+                          readonly placeholder="Translation"></textarea>
+                <div class="pane-footer">
+                    <span class="translator-status" id="translator-status"></span>
+                    <button type="button" class="clear-btn" id="copy-btn" onclick="copyTranslation()">Copy</button>
+                </div>
+            </div>
+        </div>
+
+        <button type="button" class="translate-btn" id="translate-btn" onclick="translateText()">Übersetzen</button>
+        <p class="translator-hint">Tip: <kbd>Ctrl</kbd> + <kbd>Enter</kbd> translates too.</p>
+    </div>
+{% endblock %}
+
+{% block js %}
+    <script src="{{ url_for('static', filename='js/translator.js') }}"></script>
+{% endblock %}

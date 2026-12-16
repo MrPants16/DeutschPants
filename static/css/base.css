@@ -1,0 +1,243 @@
+/* ===== Colour + shadow variables: change these to restyle the whole site ===== */
+:root {
+    /* German flag */
+    --black: #000;
+    --red: #DD0000;
+    --gold: #FFCE00;
+    --white: #fff;
+
+    /* Page */
+    --bg: #1e1e1e;              /* page background */
+    --border: #333;             /* header/footer lines, confidence bar track */
+
+    /* Dark panels (word tables, cheat sheet) */
+    --panel: #111;
+    --panel-stripe: #1b1b1b;    /* every other table row */
+    --panel-hover: #2a2a2a;     /* table row on hover */
+
+    /* Light cards (flash cards, home quiz cards) */
+    --card-bg: #e6e1d6;
+    --dark: #222;               /* text on cards, dark buttons */
+    --text-muted-dark: #666;    /* secondary text on cards */
+    --border-light: #999;       /* dashed Show button border */
+
+    /* Grey text */
+    --text-muted: #888;
+    --text-dim: #aaa;
+    --text-soft: #bbb;
+
+    /* Status */
+    --green: #2e9e44;           /* correct answer */
+    --red-light: #ff4d4d;       /* "die" heading on the dark cheat sheet */
+    --danger: #ff5555;          /* Remove buttons */
+
+    /* Shadows */
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
+    --shadow-hover: 0 14px 32px rgba(0, 0, 0, 0.6), 0 4px 10px rgba(0, 0, 0, 0.45);
+    --shadow-panel: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+body {
+    font-family: sans-serif;
+    margin: 0;
+    background-color: var(--bg);
+    color: var(--white);
+    /* Keeps the footer at the bottom of the screen on short pages */
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+/* German flag: black, red, gold stripes */
+header {
+    background: linear-gradient(
+        to bottom,
+        var(--black) 0%, var(--black) 33.33%,
+        var(--red) 33.33%, var(--red) 66.66%,
+        var(--gold) 66.66%, var(--gold) 100%
+    );
+    padding: 1.5rem 1rem;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+}
+
+header h1 {
+    margin: 0;
+    color: var(--white);
+    text-shadow: 2px 2px 4px var(--black);
+}
+
+nav {
+    display: flex;
+    flex-wrap: wrap;  /* six links: wrap onto two lines on a phone */
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+nav a {
+    background: var(--black);
+    color: var(--white);
+    text-decoration: none;
+    padding: 0.4rem 0.9rem;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: bold;
+}
+
+nav a:hover,
+nav a.active {
+    background: var(--white);
+    color: var(--black);
+}
+
+main {
+    padding: 1rem;
+    flex: 1; /* fills the space between header and footer */
+}
+
+/* The hidden attribute must win over any display rules */
+[hidden] {
+    display: none !important;
+}
+
+footer {
+    padding: 1rem;
+    text-align: center;
+    border-top: 1px solid var(--border);
+}
+
+/* "Heute lernen: card 5 / 20" bar under the header during a daily session */
+.daily-banner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    padding: 0.5rem 1rem;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    font-size: 0.9rem;
+}
+
+.daily-banner-bar {
+    width: 160px;
+    height: 8px;
+    background: var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.daily-banner-bar span {
+    display: block;
+    height: 100%;
+    background: var(--gold);
+}
+
+.daily-banner a {
+    color: var(--text-muted);
+}
+
+/* ä ö ü ß buttons under text boxes (partials/umlaut_buttons.html + base.js) */
+.umlaut-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.3rem;
+}
+
+.umlaut-btn {
+    min-width: 2.1rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--border-light);
+    border-radius: 6px;
+    background: var(--white);
+    color: var(--dark);
+    font-size: 1rem;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.umlaut-btn:hover {
+    border-color: var(--dark);
+}
+
+.umlaut-btn.shift.on {
+    background: var(--dark);
+    color: var(--gold);
+}
+
+/* ===== Account bar in the header (Gast · Anmelden · Registrieren / name · Abmelden) ===== */
+.account-bar {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 0.6rem;
+    font-size: 0.85rem;
+}
+
+.account-bar a,
+.link-btn {
+    color: var(--black);
+    font-weight: bold;
+    text-decoration: underline;
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    cursor: pointer;
+}
+
+.account-bar a:hover,
+.link-btn:hover {
+    color: var(--white);
+}
+
+.account-name {
+    background: var(--black);
+    color: var(--gold);
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    font-weight: bold;
+}
+
+.account-name.guest {
+    color: var(--text-soft);
+}
+
+.inline-form {
+    display: inline;
+    margin: 0;
+}
+
+/* Messages after an action ("Password changed", "Wrong password") */
+.flash {
+    max-width: 700px;
+    margin: 1rem auto 0;
+    padding: 0.6rem 1rem;
+    border-radius: 6px;
+    text-align: center;
+    font-weight: bold;
+}
+
+.flash-good { background: var(--green); color: var(--white); }
+.flash-bad { background: var(--red); color: var(--white); }
+
+/* "Log in to save your progress" box on pages that need an account */
+.login-prompt {
+    max-width: 640px;
+    margin: 0 auto 1.5rem;
+    padding: 1rem 1.25rem;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--gold);
+    border-radius: 8px;
+    text-align: center;
+    color: var(--text-soft);
+    line-height: 1.5;
+}
+
+.login-prompt a {
+    color: var(--gold);
+    font-weight: bold;
+}

@@ -1,0 +1,249 @@
+/* Grammar rules: the Grammatik page and the grammar_sheet cheat sheet.
+   Tables use .cheat-table from cards.css. */
+
+.page-title {
+    text-align: center;
+}
+
+.grammar-intro {
+    max-width: 700px;
+    margin: 0 auto 1rem;
+    text-align: center;
+    color: var(--text-soft);
+    line-height: 1.5;
+}
+
+/* ===== Level tags + filter ===== */
+.level-tag {
+    display: inline-block;
+    padding: 0.05rem 0.4rem;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: bold;
+    vertical-align: middle;
+    border: 1px solid transparent;
+}
+
+.level-a1 { background: var(--white); color: var(--black); }
+.level-a2 { background: var(--gold); color: var(--black); }
+.level-b1 { background: var(--red); color: var(--white); }
+.level-b2 { background: var(--black); color: var(--gold); border-color: var(--gold); }
+
+.level-filter {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.level-filter button {
+    font-size: 0.9rem;
+    padding: 0.3rem 0.9rem;
+    cursor: pointer;
+    opacity: 0.3;
+}
+
+.level-filter button.active {
+    opacity: 1;
+}
+
+/* ===== Contents ===== */
+.grammar-toc {
+    max-width: 960px;
+    margin: 0 auto 2rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1rem;
+}
+
+.toc-group {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--gold);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    box-shadow: var(--shadow-panel);
+}
+
+.toc-group h3 {
+    margin: 0 0 0.4rem;
+    font-size: 1rem;
+    color: var(--gold);
+}
+
+.toc-group ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.toc-group li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
+    font-size: 0.9rem;
+}
+
+.toc-group a {
+    color: var(--text-soft);
+    text-decoration: none;
+}
+
+.toc-group a:hover {
+    color: var(--white);
+    text-decoration: underline;
+}
+
+/* ===== One rule ===== */
+.group-title {
+    max-width: 960px;
+    margin: 2.5rem auto 1rem;
+    color: var(--gold);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.3rem;
+}
+
+.rule-card {
+    max-width: 960px;
+    margin: 0 auto 1.5rem;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--red);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    box-shadow: var(--shadow-panel);
+    scroll-margin-top: 1rem;
+}
+
+.rule-head {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.rule-head h3 {
+    margin: 0;
+}
+
+.rule h4 {
+    margin: 1.1rem 0 0.4rem;
+    color: var(--gold);
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.rule p {
+    color: var(--text-soft);
+    line-height: 1.6;
+    margin: 0.4rem 0;
+}
+
+.rule .rule-lead {
+    font-size: 1.05rem;
+    color: var(--white);
+}
+
+.rule .rule-note {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+}
+
+.rule b {
+    color: var(--white);
+}
+
+/* Highlighted word in a rule or example */
+.rule mark {
+    background: none;
+    color: var(--gold);
+    font-weight: bold;
+}
+
+/* The "Merke" box: tricks and common mistakes */
+.rule-merke {
+    margin-top: 1rem;
+    padding: 0.4rem 1rem 0.6rem;
+    border-left: 4px solid var(--gold);
+    background: var(--panel-stripe);
+    border-radius: 0 6px 6px 0;
+}
+
+.rule-merke h4 {
+    margin-top: 0.5rem;
+}
+
+.rule-merke ul {
+    margin: 0;
+    padding-left: 1.2rem;
+    color: var(--text-soft);
+    line-height: 1.6;
+}
+
+/* Example table: German stands out, the "why" is quieter */
+.rule-examples td:first-child {
+    color: var(--white);
+}
+
+.rule-examples td:last-child {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+}
+
+.rule .cheat-table td.hl {
+    white-space: normal;
+}
+
+.back-top {
+    display: block;
+    margin-top: 0.75rem;
+    text-align: right;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    text-decoration: none;
+}
+
+.back-top:hover {
+    color: var(--gold);
+}
+
+/* ===== Inside a grammar_sheet cheat sheet ===== */
+.rule-body {
+    padding: 0 0 0.5rem;
+}
+
+.rule-more {
+    text-align: right;
+    margin: 0.75rem 0 0;
+    font-size: 0.85rem;
+}
+
+.rule-more a {
+    color: var(--gold);
+}
+
+/* Filtered-out rules (display: flex above would otherwise beat the hidden attribute) */
+.grammar-toc li[hidden],
+.rule-card[hidden] {
+    display: none;
+}
+
+/* ===== Cheat sheet following the card's level ===== */
+.cheat-title .sheet-level {
+    margin-left: 0.4rem;
+    font-size: 0.75rem;
+    vertical-align: middle;
+}
+
+/* Rules at exactly this card's level: marked and opened first */
+.grammar-sheet .rule-current {
+    border-left: 3px solid var(--gold);
+    padding-left: 0.7rem;
+    margin-left: -0.7rem;
+}
+
+.grammar-sheet .rule-current > summary {
+    color: var(--white);
+}

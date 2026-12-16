@@ -1,0 +1,93 @@
+/* Styles only for the Fälle quiz (shared card styles are in cards.css) */
+
+.cards {
+    max-width: 440px;
+}
+
+/* "Akkusativ" etc. above the sentence */
+.card p.case-label {
+    padding: 0.15rem 0.7rem;
+    border-radius: 999px;
+    background: var(--dark);
+    color: var(--gold);
+    font-size: 0.8rem;
+    font-weight: bold;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.card-front.case-front {
+    font-size: 1.6rem;
+}
+
+.card p.case-english {
+    margin-top: -0.3rem;
+    color: var(--text-muted-dark);
+    font-style: italic;
+    font-size: 0.9rem;
+}
+
+.case-choices {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.4rem;
+}
+
+.case-btn {
+    min-width: 3.4rem;
+    padding: 0.5rem 0.7rem;
+    border: none;
+    border-radius: 6px;
+    background: var(--dark);
+    color: var(--gold);
+    font-size: 1rem;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.case-btn:hover:not(:disabled) {
+    background: var(--red);
+    color: var(--white);
+}
+
+.case-btn:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
+.case-btn.right {
+    background: var(--green);
+    color: var(--white);
+    opacity: 1;
+}
+
+.case-btn.wrong {
+    background: var(--red);
+    color: var(--white);
+    opacity: 1;
+}
+
+/* Welcher Fall?: the phrase to identify, and the wider case-name buttons */
+.case-phrase {
+    background: transparent;
+    color: var(--red);
+    border-bottom: 3px solid var(--gold);
+    padding: 0 0.1rem;
+}
+
+.case-btn.case-name-btn {
+    min-width: 6.2rem;
+    font-size: 0.95rem;
+}
+
+/* Two tables in one cheat sheet need a gap between them */
+.cheat-box .table-wrap + .table-wrap {
+    margin-top: 1rem;
+}
+
+/* Cheat sheet: articles that differ from the Nominativ stand out */
+.case-table td.changed {
+    color: var(--gold);
+    font-weight: bold;
+}

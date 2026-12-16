@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Home | DeutschPants{% endblock %}
+
+{% block css %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}">
+{% endblock %}
+
+{% block main %}
+    <h2 class="welcome">Willkommen{{ ", " ~ current_user.username if current_user }}!</h2>
+    {% if not current_user %}
+        {% include "partials/login_prompt.html" %}
+    {% endif %}
+
+    {# One card per quiz: (route name, title, description) #}
+    {% set quizzes = [
+        ("quiz_sentences", "Sätze", "Read the German, then check the English and rate yourself 1-5."),
+        ("quiz_der", "Genus", "Pick the right article for each noun."),
+        ("quiz_verbs", "Verben", "Type the present tense form for each person."),
+        ("quiz_translate", "Übersetzen", "Read the English sentence, then write it in German."),
+        ("quiz_nouns", "Vokabeln", "Read the English noun, then write it in German."),
+        ("quiz_order", "Satzbau", "Put the shuffled German words in the right order."),
+        ("quiz_listen", "Hören", "Listen to a German sentence and type what you hear."),
+        ("quiz_plural", "Plural", "Write the plural of each noun."),
+        ("quiz_cases", "Fälle", "Pick the right article for Nominativ, Akkusativ or Dativ."),
+        ("quiz_numbers", "Zahlen & Uhrzeit", "Write numbers and clock times in German."),
+        ("quiz_which_case", "Welcher Fall?", "Spot whether the highlighted part is Nominativ, Akkusativ, Dativ or Genitiv."),
+    ] %}
+
+    <div class="quiz-list">
+        {% for route, title, desc in quizzes %}
+            {% set avg = averages.get(route) %}
+            <a class="quiz-card" href="{{ url_for(route) }}">
+                <span class="quiz-title">{{ title }}</span>
+                <span class="quiz-desc">{{ desc }}</span>
+                {# Quizzes that don't save confidence (Zahlen) have no average #}
+                {% if route in averages %}
+                    <span class="quiz-avg" title="Average confidence across all cards">
+                        <span class="quiz-avg-bar">
+                            <span class="quiz-avg-fill" style="width: {{ ((avg or 0) * 100)|round|int }}%"></span>
+                        </span>
+                        <span class="quiz-avg-value">Ø {{ "%.2f"|format(avg) if avg is not none else "–" }}</span>
+                    </span>
+                {% endif %}
+            </a>
+        {% endfor %}
+    </div>
+{% endblock %}
+
+{% block js %}
+    <script src="{{ url_for('static', filename='js/index.js') }}"></script>
+{% endblock %}

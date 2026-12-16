@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "partials/typed_card.html" import typed_card %}
+{% from "partials/grammar_sheet.html" import grammar_sheet with context %}
+
+{% block title %}Übersetzen | DeutschPants{% endblock %}
+
+{% block css %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/cards.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/translate.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/grammar.css') }}">
+{% endblock %}
+
+{% block main %}
+    <h2 class="page-title">Übersetzen</h2>
+
+    {{ typed_card(word, url_for('next_translate'), url_for('check_translate'),
+                  front_class="translate-front", empty="No sentences yet.") }}
+
+    {{ grammar_sheet(["word_order", "weil_denn", "kein_nicht", "adjective_endings", "connectors", "passive", "konjunktiv2_past", "relative_clauses", "konjunktiv2"], level=word.level if word else none) }}
+    {% include "partials/umlauts.html" %}
+{% endblock %}
+
+{% block js %}
+    <script src="{{ url_for('static', filename='js/cards.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/translate.js') }}"></script>
+{% endblock %}

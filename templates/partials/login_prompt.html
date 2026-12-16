@@ -1,0 +1,6 @@
+{# Shown to guests on pages that only work with an account. Set `prompt_text` before including. #}
+<div class="login-prompt">
+    {{ prompt_text|default("You're practising as a guest, so nothing is saved.") }}
+    <a href="{{ url_for('accounts.register') }}">Registrieren (Sign up)</a> or
+    <a href="{{ url_for('accounts.login') }}">Anmelden (Log in)</a> to keep your progress.
+</div>

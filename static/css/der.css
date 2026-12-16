@@ -1,0 +1,110 @@
+/* Styles only for the der/die/das quiz (shared card styles are in cards.css) */
+
+.articles {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.article-btn {
+    min-width: 4.5rem;
+    padding: 0.5rem 0.9rem;
+    border: none;
+    border-radius: 6px;
+    background: var(--dark);
+    color: var(--gold);
+    font-size: 1rem;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.article-btn:hover:not(:disabled) {
+    background: var(--red);
+    color: var(--white);
+}
+
+.article-btn:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
+/* After a guess: correct article green, wrong guess red (kept fully visible) */
+.article-btn.right {
+    background: var(--green);
+    color: var(--white);
+    opacity: 1;
+}
+
+.article-btn.wrong {
+    background: var(--red);
+    color: var(--white);
+    opacity: 1;
+}
+
+/* Cheat sheet columns: der | die | das side by side
+   (.cheat-sheet and .cheat-title are shared, in cards.css) */
+.cheat-columns {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+}
+
+.cheat-col {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-top: 4px solid;
+    border-radius: 8px;
+    padding: 1rem;
+    box-shadow: var(--shadow-panel);
+}
+
+/* Flag colours: der = white-on-black, die = red, das = gold */
+.cheat-der { border-top-color: var(--white); }
+.cheat-die { border-top-color: var(--red); }
+.cheat-das { border-top-color: var(--gold); }
+
+.cheat-col h4 {
+    margin: 0 0 0.75rem;
+    font-size: 1.4rem;
+}
+
+.cheat-col h4 span {
+    font-size: 0.8rem;
+    font-weight: normal;
+    color: var(--text-muted);
+    margin-left: 0.3rem;
+}
+
+.cheat-der h4 { color: var(--white); }
+.cheat-die h4 { color: var(--red-light); }
+.cheat-das h4 { color: var(--gold); }
+
+.cheat-col dl {
+    margin: 0;
+}
+
+.cheat-col dt {
+    font-weight: bold;
+    margin-top: 0.6rem;
+}
+
+.cheat-col dt:first-child {
+    margin-top: 0;
+}
+
+.cheat-col dt small {
+    font-weight: normal;
+    color: var(--text-muted);
+}
+
+.cheat-col dd {
+    margin: 0.15rem 0 0;
+    color: var(--text-soft);
+    font-size: 0.9rem;
+}
+
+/* Stack the columns on narrow screens */
+@media (max-width: 700px) {
+    .cheat-columns {
+        grid-template-columns: 1fr;
+    }
+}

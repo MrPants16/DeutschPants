@@ -1,0 +1,76 @@
+/* Styles only for the index page */
+.welcome {
+    text-align: center;
+}
+
+/* Grid of quiz game cards */
+.quiz-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 1.25rem;
+    max-width: 760px;
+    margin: 0 auto;
+}
+
+.quiz-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 140px;
+    background: var(--card-bg);
+    color: var(--dark);
+    text-decoration: none;
+    text-align: center;
+    padding: 1.25rem 1rem;
+    border-radius: 10px;
+    border-top: 6px solid var(--red);
+    box-shadow: var(--shadow);
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.quiz-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-hover);
+    border-top-color: var(--gold);
+}
+
+.quiz-title {
+    font-size: 1.4rem;
+    font-weight: bold;
+}
+
+/* Average confidence: small bar + number at the bottom of each card */
+.quiz-avg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.quiz-avg-bar {
+    width: 90px;
+    height: 8px;
+    background: var(--border-light);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.quiz-avg-fill {
+    display: block;
+    height: 100%;
+    background: var(--gold);
+}
+
+.quiz-avg-value {
+    font-size: 0.8rem;
+    font-weight: bold;
+    color: var(--text-muted-dark);
+    font-variant-numeric: tabular-nums;
+}
+
+.quiz-desc {
+    color: var(--text-muted-dark);
+    font-size: 0.9rem;
+}

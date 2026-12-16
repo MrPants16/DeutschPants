@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "partials/grammar_sheet.html" import grammar_sheet with context %}
+{% from "partials/typed_card.html" import typed_card %}
+
+{% block title %}Plural | DeutschPants{% endblock %}
+
+{% block css %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/cards.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/translate.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/grammar.css') }}">
+{% endblock %}
+
+{% block main %}
+    <h2 class="page-title">Plural</h2>
+
+    {{ typed_card(word, url_for('next_plural'), url_for('check_plural'), front_field="prompt",
+                  placeholder="die ...", empty="No nouns with plurals yet.") }}
+
+    <section class="cheat-sheet">
+        <h3 class="cheat-title">Spickzettel</h3>
+        <div class="cheat-box">
+            <p class="cheat-intro">The plural article is always <b>die</b>. These patterns cover most nouns:</p>
+            <div class="table-wrap">
+                <table class="cheat-table">
+                    <thead><tr><th>Ending</th><th>Usually for</th><th>Examples</th></tr></thead>
+                    <tbody>
+                        <tr><td class="hl">-(e)n</td><td>most feminine nouns (all -ung, -heit, -keit, -schaft, -ion, -in &rarr; -innen)</td><td>Katze &rarr; Katzen, Frau &rarr; Frauen, Freundin &rarr; Freundinnen</td></tr>
+                        <tr><td class="hl">-e</td><td>many masculine nouns, often with an umlaut</td><td>Hund &rarr; Hunde, Stuhl &rarr; Stühle, Zug &rarr; Züge</td></tr>
+                        <tr><td class="hl">-er</td><td>many short neuter nouns, umlaut when possible</td><td>Kind &rarr; Kinder, Haus &rarr; Häuser, Buch &rarr; Bücher</td></tr>
+                        <tr><td class="hl">no change</td><td>masculine/neuter ending in -er, -el, -en, and all -chen, -lein</td><td>Lehrer, Löffel, Kuchen, Mädchen</td></tr>
+                        <tr><td class="hl">-s</td><td>words from other languages and ones ending in a vowel</td><td>Auto &rarr; Autos, Hotel &rarr; Hotels, Handy &rarr; Handys</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="rhythm">Watch the umlauts: Apfel &rarr; <b>Äpfel</b>, Vater &rarr; <b>Väter</b>, Mutter &rarr; <b>Mütter</b>.</p>
+        </div>
+    </section>
+
+    {% include "partials/umlauts.html" %}
+
+    {{ grammar_sheet(["viel_viele", "adjective_endings", "kein_nicht"], level=word.level if word else none) }}
+{% endblock %}
+
+{% block js %}
+    <script src="{{ url_for('static', filename='js/cards.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/translate.js') }}"></script>
+{% endblock %}

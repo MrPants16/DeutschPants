@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "partials/grammar_sheet.html" import grammar_sheet with context %}
+{% from "partials/typed_card.html" import typed_card %}
+
+{% block title %}Vokabeln | DeutschPants{% endblock %}
+
+{% block css %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/cards.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/translate.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/grammar.css') }}">
+{% endblock %}
+
+{% block main %}
+    <h2 class="page-title">Vokabeln</h2>
+
+    {{ typed_card(word, url_for('next_noun'), url_for('check_noun'), empty="No nouns yet.") }}
+
+    {% include "partials/umlauts.html" %}
+
+    {{ grammar_sheet(["kein_nicht", "viel_viele", "kennen_wissen"], level=word.level if word else none) }}
+{% endblock %}
+
+{% block js %}
+    <script src="{{ url_for('static', filename='js/cards.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/translate.js') }}"></script>
+{% endblock %}

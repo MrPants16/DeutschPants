@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "partials/umlaut_buttons.html" import umlaut_buttons %}
+
+{% block title %}Zahlen & Uhrzeit | DeutschPants{% endblock %}
+
+{% block css %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/cards.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/translate.css') }}">
+{% endblock %}
+
+{% block main %}
+    <h2 class="page-title">Zahlen &amp; Uhrzeit</h2>
+
+    <div class="cards">
+        <div class="card" id="card">
+            <p class="case-kind" id="number-kind">{{ "Uhrzeit" if card.kind == "time" else "Zahl" }}</p>
+            <p class="card-front number-front" id="card-front">{{ card.display }}</p>
+
+            <form class="translate-form" id="translate-form" onsubmit="checkNumber(event)">
+                <input class="translate-input" id="translate-input" type="text" autocomplete="off"
+                       spellcheck="false" lang="de" placeholder="Auf Deutsch..." autofocus>
+                {{ umlaut_buttons("translate-input") }}
+                <button class="translate-check-btn" id="check-btn" type="submit">Check</button>
+            </form>
+
+            <div class="feedback" id="feedback" hidden>
+                <button class="next-btn" id="next-btn" onclick="nextNumber()">Next</button>
+                <p class="feedback-text" id="feedback-text"></p>
+                <p class="feedback-english" id="feedback-german"></p>
+                <p class="feedback-english" id="feedback-meaning"></p>
+            </div>
+
+            <p class="confidence">Score this session: <span id="number-score">0 / 0</span></p>
+        </div>
+    </div>
+
+    <script>
+        // The first card, straight from the server
+        window.numberCard = {{ card | tojson }};
+    </script>
+
+    <section class="cheat-sheet">
+        <h3 class="cheat-title">Spickzettel</h3>
+        <div class="cheat-box">
+            <div class="table-wrap">
+                <table class="cheat-table">
+                    <thead><tr><th>Rule</th><th>Examples</th></tr></thead>
+                    <tbody>
+                        <tr><td class="hl">21–99</td><td>units <b>und</b> tens, all one word: 47 = sieben<b>und</b>vierzig, 21 = <b>ein</b>undzwanzig</td></tr>
+                        <tr><td class="hl">Watch</td><td>16 = sech<b>zehn</b>, 17 = sieb<b>zehn</b>, 30 = drei<b>ßig</b>, 60 = sech<b>zig</b>, 70 = sieb<b>zig</b></td></tr>
+                        <tr><td class="hl">100+</td><td>(ein)hundert, 365 = dreihundertfünfundsechzig, 101 = hundert<b>eins</b></td></tr>
+                        <tr><td class="hl">1000+</td><td>(ein)tausend, 2026 = zweitausendsechsundzwanzig</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="table-wrap">
+                <table class="cheat-table">
+                    <thead><tr><th>Time</th><th>Informal</th><th>Formal (also right)</th></tr></thead>
+                    <tbody>
+                        <tr><td class="hl">14:00</td><td>zwei Uhr</td><td>vierzehn Uhr</td></tr>
+                        <tr><td class="hl">14:15</td><td>Viertel nach zwei</td><td>vierzehn Uhr fünfzehn</td></tr>
+                        <tr><td class="hl">14:30</td><td><b>halb drei</b> (half <i>to</i> three!)</td><td>vierzehn Uhr dreißig</td></tr>
+                        <tr><td class="hl">14:45</td><td>Viertel vor drei</td><td>vierzehn Uhr fünfundvierzig</td></tr>
+                        <tr><td class="hl">14:25</td><td>fünf vor halb drei</td><td>vierzehn Uhr fünfundzwanzig</td></tr>
+                        <tr><td class="hl">1:00</td><td><b>ein</b> Uhr (but halb <b>eins</b> = 12:30)</td><td>ein Uhr</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="rhythm">Spaces, hyphens and capitals don't matter, and ß can be typed as ss.</p>
+        </div>
+    </section>
+
+    {% include "partials/umlauts.html" %}
+{% endblock %}
+
+{% block js %}
+    <script src="{{ url_for('static', filename='js/numbers.js') }}"></script>
+{% endblock %}

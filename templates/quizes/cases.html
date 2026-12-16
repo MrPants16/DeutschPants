@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "partials/grammar_sheet.html" import grammar_sheet with context %}
+
+{% block title %}Fälle | DeutschPants{% endblock %}
+
+{% block css %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/cards.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/cases.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/grammar.css') }}">
+{% endblock %}
+
+{% block main %}
+    <h2 class="page-title">Fälle</h2>
+
+    <div class="cards">
+        {% if word %}
+            <div class="card" id="card" data-id="{{ word.id }}" data-case="{{ word.case }}"
+                 data-next-url="{{ url_for('next_case') }}">
+                <p class="case-label" id="case-label">{{ word.case }}</p>
+                <p class="card-front case-front" id="card-front">{{ word.sentence }}</p>
+                <p class="case-english" id="case-english">{{ word.sentence_en }}</p>
+
+                <div class="case-choices" id="case-choices">
+                    {% for choice in choices %}
+                        <button class="case-btn" data-article="{{ choice }}" onclick="guessCase(this)">{{ choice }}</button>
+                    {% endfor %}
+                </div>
+
+                <div class="feedback" id="feedback" hidden>
+                    <button class="next-btn" id="next-btn" onclick="loadNextCard()">Next</button>
+                    <p class="feedback-text" id="feedback-text"></p>
+                    <p class="feedback-english" id="feedback-sentence"></p>
+                    <p class="feedback-english" id="feedback-note"></p>
+                </div>
+
+                <p class="confidence">Confidence: <span id="card-confidence">{{ word.confidence }}</span></p>
+            </div>
+        {% else %}
+            <p class="page-title">No nouns yet.</p>
+        {% endif %}
+    </div>
+
+    <section class="cheat-sheet">
+        <h3 class="cheat-title">Spickzettel</h3>
+        <div class="cheat-box">
+            <div class="table-wrap">
+                <table class="cheat-table case-table">
+                    <thead>
+                        <tr><th>Case</th><th>Used for</th><th>der-word</th><th>die-word</th><th>das-word</th></tr>
+                    </thead>
+                    <tbody>
+                        {% set uses = {
+                            "Nominativ": "the subject: who/what does it",
+                            "Akkusativ": "the direct object; after für, durch, ohne, gegen, um",
+                            "Dativ": "the indirect object; after mit, bei, von, zu, aus, nach, seit",
+                        } %}
+                        {% for case, articles in case_articles.items() %}
+                            <tr>
+                                <td class="hl">{{ case }}</td>
+                                <td>{{ uses[case] }}</td>
+                                {% for gender in ["der", "die", "das"] %}
+                                    <td class="{{ 'changed' if articles[gender] != gender }}">{{ articles[gender] }}</td>
+                                {% endfor %}
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <p class="rhythm">Only <b>der</b>-words change in the Akkusativ (der &rarr; <b>den</b>). In the Dativ, der/das &rarr; <b>dem</b> and die &rarr; <b>der</b>.</p>
+        </div>
+    </section>
+
+    {{ grammar_sheet(["prep_cases", "im_ins", "nach_zu", "adjective_endings", "genitive_prepositions"], level=word.level if word else none) }}
+{% endblock %}
+
+{% block js %}
+    <script src="{{ url_for('static', filename='js/cards.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/cases.js') }}"></script>
+{% endblock %}

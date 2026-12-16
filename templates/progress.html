@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block title %}Fortschritt | DeutschPants{% endblock %}
+
+{% block css %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/pages.css') }}">
+{% endblock %}
+
+{% block main %}
+    <h2 class="page-title">Fortschritt</h2>
+
+    {% if not current_user %}
+        {% set prompt_text = "Your progress (streak, answers per day, accuracy and weakest cards) is saved per account." %}
+        {% include "partials/login_prompt.html" %}
+    {% else %}
+
+    <div class="stat-row">
+        <div class="stat-card">
+            <span class="stat-value">{{ stats.streak }}</span>
+            <span class="stat-label">day streak {{ "🔥" if stats.streak }}</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-value">{{ stats.today }} / {{ stats.goal }}</span>
+            <span class="stat-label">answers today</span>
+        </div>
+        <a class="stat-card link" href="{{ url_for('daily_start', mode='mistakes') }}">
+            <span class="stat-value">{{ mistakes }}</span>
+            <span class="stat-label">mistakes to review (last {{ mistakes_days }} days)</span>
+        </a>
+    </div>
+
+    <section class="panel">
+        <h3>Last 14 days</h3>
+        {# One bar per day: full height = most answers in a day, gold part = right answers #}
+        <div class="day-chart">
+            {% for d in days %}
+                <div class="day" title="{{ d.date.strftime('%a %d %b') }}: {{ d.right }} right of {{ d.total }}{{ (' (' ~ (d.right / d.total * 100)|round|int ~ '%)') if d.total }}">
+                    <span class="day-count">{{ d.total or "" }}</span>
+                    <span class="day-bar" style="height: {{ (d.total / max_day * 100)|round|int }}%">
+                        <span class="day-right" style="height: {{ ((d.right / d.total * 100) if d.total else 0)|round|int }}%"></span>
+                    </span>
+                    <span class="day-label">{{ d.date.strftime('%d') }}</span>
+                    <span class="day-pct">{{ ((d.right / d.total * 100)|round|int ~ "%") if d.total else "" }}</span>
+                </div>
+            {% endfor %}
+        </div>
+        <p class="hint"><span class="key gold"></span> right <span class="key red"></span> wrong</p>
+    </section>
+
+    <section class="panel">
+        <h3>Accuracy per quiz (last 30 days)</h3>
+        {% if quiz_rows %}
+            <table class="stat-table">
+                <thead><tr><th>Quiz</th><th>Answers</th><th>Right</th><th></th></tr></thead>
+                <tbody>
+                    {% for q in quiz_rows %}
+                        {% set pct = (q.right / q.total * 100)|round|int %}
+                        <tr>
+                            <td><a href="{{ url_for(q.endpoint) }}">{{ q.title }}</a></td>
+                            <td>{{ q.total }}</td>
+                            <td>{{ pct }}%</td>
+                            <td class="bar-cell"><span class="pct-bar"><span style="width: {{ pct }}%"></span></span></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="hint">No answers yet. Play any quiz and they'll show up here.</p>
+        {% endif %}
+    </section>
+
+    <section class="panel">
+        <h3>Weakest cards</h3>
+        {% if weakest %}
+            <table class="stat-table">
+                <thead><tr><th>Card</th><th>Quiz</th><th>Confidence</th></tr></thead>
+                <tbody>
+                    {% for c in weakest %}
+                        <tr>
+                            <td>{{ c.label }}</td>
+                            <td><a href="{{ url_for(c.endpoint, card=c.id) }}">{{ c.quiz_title }}</a></td>
+                            <td class="weak">{{ c.confidence }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="hint">Nothing below 0.5. Nice!</p>
+        {% endif %}
+    </section>
+    {% endif %}
+{% endblock %}

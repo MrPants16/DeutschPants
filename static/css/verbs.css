@@ -1,0 +1,154 @@
+/* Styles only for the verb endings quiz (shared card styles are in cards.css) */
+
+/* The person (ich, du, ...) under the infinitive */
+.card p.verb-person {
+    margin-top: -0.4rem;
+    font-size: 1.3rem;
+    font-weight: bold;
+    color: var(--red);
+}
+
+.verb-form {
+    display: flex;
+    gap: 0.4rem;
+    width: 100%;
+    max-width: 260px;
+}
+
+.verb-input {
+    flex: 1;
+    min-width: 0;
+    padding: 0.5rem 0.6rem;
+    font-size: 1rem;
+    border: 2px solid var(--border-light);
+    border-radius: 6px;
+    background: var(--white);
+    color: var(--dark);
+}
+
+.verb-input:focus {
+    outline: none;
+    border-color: var(--dark);
+}
+
+/* After answering: green if right, red if wrong */
+.verb-input.right {
+    border-color: var(--green);
+}
+
+.verb-input.wrong {
+    border-color: var(--red);
+}
+
+.check-btn {
+    padding: 0.5rem 0.9rem;
+    border: none;
+    border-radius: 6px;
+    background: var(--dark);
+    color: var(--gold);
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.check-btn:hover:not(:disabled) {
+    background: var(--red);
+    color: var(--white);
+}
+
+.check-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+/* Cheat sheet */
+.verb-cheat {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--gold);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    box-shadow: var(--shadow-panel);
+}
+
+.cheat-intro {
+    margin: 0 0 0.75rem;
+    color: var(--text-soft);
+}
+
+/* Lets the table scroll sideways on a phone instead of the whole page */
+.table-wrap {
+    overflow-x: auto;
+}
+
+.endings-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+}
+
+.endings-table th,
+.endings-table td {
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--border);
+}
+
+.endings-table th {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.endings-table td:first-child {
+    font-weight: bold;
+}
+
+.endings-table td.ending {
+    font-weight: bold;
+    color: var(--gold);
+}
+
+.endings-table tbody tr:hover {
+    background: var(--panel-hover);
+}
+
+.rhythm {
+    margin: 1rem 0 0.5rem;
+}
+
+.rhythm b {
+    color: var(--gold);
+}
+
+.cheat-notes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+}
+
+.cheat-notes h4 {
+    margin: 0.5rem 0 0.25rem;
+}
+
+.cheat-notes ul {
+    margin: 0;
+    padding-left: 1.2rem;
+    color: var(--text-soft);
+}
+
+.cheat-notes li {
+    margin: 0.3rem 0;
+}
+
+.cheat-notes b {
+    color: var(--white);
+}
+
+/* Stack shortcuts and quirks on narrow screens */
+@media (max-width: 700px) {
+    .cheat-notes {
+        grid-template-columns: 1fr;
+    }
+}

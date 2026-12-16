@@ -1,0 +1,284 @@
+"""Database changes, applied in order. Safe to run any number of times:
+every step checks whether it's already been done.
+
+They run automatically when the app starts (db.init_db() calls migrate()),
+or by hand on the server:
+
+    docker compose exec web python migrations.py
+
+One-off, after you've signed up on the site: move the progress from before accounts
+existed (confidences, answers, settings) to your account:
+
+    docker compose exec web python migrations.py claim-old-data <your username>
+"""
+from db import execute, query, query_one
+
+LEVELS = ("A1", "A2", "B1", "B2")  # same as LEVELS in app.py
+
+# Sentences already in the words table that are A2 (everything else starts as A1)
+A2_SENTENCES = [
+    "Ich habe gestern einen Film gesehen.",
+    "Wir sind letztes Jahr nach Berlin gefahren.",
+    "Hast du schon gegessen?",
+    "Ich lerne Deutsch, weil ich in Deutschland arbeiten möchte.",
+    "Ich glaube, dass es morgen regnet.",
+    "Wenn ich Zeit habe, gehe ich ins Kino.",
+    "Mein Bruder ist älter als ich.",
+    "Kannst du mir bitte das Salz geben?",
+    "Ich interessiere mich für Musik.",
+    "Wir treffen uns um acht Uhr vor dem Kino.",
+    "Ich habe meinen Schlüssel vergessen.",
+    "Sie ist gestern nach Hause gekommen.",
+    "Ich fühle mich heute nicht gut.",
+    "Der Arzt hat gesagt, dass ich im Bett bleiben soll.",
+    "Ich möchte ein Zimmer für zwei Nächte reservieren.",
+    "Könnten Sie das bitte wiederholen?",
+    "Ich war noch nie in Österreich.",
+    "Wir haben im Urlaub viel fotografiert.",
+    "Ich stehe jeden Morgen um sechs Uhr auf.",
+    "Es ist zu kalt, um draußen zu sitzen.",
+    "Ich weiß nicht, wo der Bahnhof ist.",
+    "Am Wochenende besuche ich meine Großeltern.",
+    "Die Jacke gefällt mir sehr gut.",
+    "Ich habe keine Lust, heute zu kochen.",
+    "Er hat mir ein Geschenk gegeben.",
+    "Wir müssen den Zug um neun Uhr nehmen.",
+    "Ich warte seit zwanzig Minuten auf den Bus.",
+    "Wie lange dauert die Fahrt nach München?",
+    "Ich ziehe mich schnell an.",
+    "Kannst du mich vom Bahnhof abholen?",
+    "Wie war dein Wochenende?",
+]
+
+
+def columnExists(table: str, column: str) -> bool:
+    row = query_one(
+        "SELECT COUNT(*) AS n FROM information_schema.COLUMNS "
+        "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = %s",
+        (table, column),
+    )
+    return row["n"] > 0
+
+
+def columnType(table: str, column: str) -> str:
+    """e.g. "enum('a1','a2','b1')" (lowercase, as MySQL reports it)."""
+    row = query_one(
+        "SELECT COLUMN_TYPE AS t FROM information_schema.COLUMNS "
+        "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = %s",
+        (table, column),
+    )
+    return row["t"].lower() if row else ""
+
+
+def addColumn(table: str, column: str, definition: str):
+    if not columnExists(table, column):
+        execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+
+def stepDone(name: str) -> bool:
+    return query_one("SELECT value FROM app_state WHERE name = %s", (f"migration:{name}",)) is not None
+
+
+def markDone(name: str):
+    execute("INSERT IGNORE INTO app_state (name, value) VALUES (%s, 'done')", (f"migration:{name}",))
+
+
+def migrate():
+    # 1. Level tags (A1 / A2 / B1) on everything you can study
+    level_type = "ENUM(" + ", ".join(f"'{lvl}'" for lvl in LEVELS) + ") NOT NULL DEFAULT 'A1'"
+    for table in ("words", "der", "verbs", "case_sentences"):
+        addColumn(table, "level", level_type)
+        # A level added to LEVELS later (e.g. B2): widen the column's allowed values
+        if columnType(table, "level") != level_type.split(" NOT NULL")[0].lower().replace(", ", ","):
+            execute(f"ALTER TABLE {table} MODIFY COLUMN level {level_type}")
+
+    # 2. A log of every answer, for the progress page, streaks and the mistakes review
+    execute(
+        """
+        CREATE TABLE IF NOT EXISTS answers (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            quiz VARCHAR(30) NOT NULL,       -- e.g. "der", "order", "which_case"
+            card_id INT NULL,                -- row id in that quiz's table (NULL for Zahlen)
+            correct TINYINT(1) NOT NULL,
+            answered_at DATETIME NOT NULL,   -- UTC
+            INDEX idx_answered_at (answered_at)
+        ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
+        """
+    )
+
+    # 3. One-off: tag the content that's already there with its level
+    if not stepDone("tag_levels"):
+        for sentence in A2_SENTENCES:
+            execute("UPDATE words SET level = 'A2' WHERE german = %s", (sentence,))
+        execute("UPDATE case_sentences SET level = 'A2' WHERE grammatical_case = 'Genitiv'")
+        markDone("tag_levels")
+
+    # 4. Accounts. The content tables stay shared; everything personal is per user.
+    #    Usernames are ASCII only and compared byte-for-byte (ascii_bin), so look-alike
+    #    names can't sneak in. Deleting a user deletes all their rows (ON DELETE CASCADE).
+    execute(
+        """
+        CREATE TABLE IF NOT EXISTS users (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            username VARCHAR(30) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
+            password_hash VARCHAR(255) NOT NULL,        -- werkzeug scrypt hash, never the password
+            session_version INT NOT NULL DEFAULT 0,     -- +1 logs out every device
+            created_at DATETIME NOT NULL                -- UTC
+        ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
+        """
+    )
+    # One row per card a user has answered; no row = never answered (counts as 0.5).
+    # quiz is a key from QUIZZES in app.py, e.g. "sentences", "translate", "der".
+    execute(
+        """
+        CREATE TABLE IF NOT EXISTS user_progress (
+            user_id INT NOT NULL,
+            quiz VARCHAR(20) CHARACTER SET ascii NOT NULL,
+            card_id INT NOT NULL,
+            confidence DOUBLE NOT NULL,
+            PRIMARY KEY (user_id, quiz, card_id),
+            FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+        )
+        """
+    )
+    execute(
+        """
+        CREATE TABLE IF NOT EXISTS user_settings (
+            user_id INT NOT NULL,
+            name VARCHAR(30) CHARACTER SET ascii NOT NULL,
+            value VARCHAR(255) NOT NULL,
+            PRIMARY KEY (user_id, name),
+            FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+        ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
+        """
+    )
+    # Recent login/sign-up attempts, only to slow down password guessing.
+    # The IP is stored as a keyed hash (never the IP itself) and rows are deleted after a day.
+    execute(
+        """
+        CREATE TABLE IF NOT EXISTS login_attempts (
+            id BIGINT AUTO_INCREMENT PRIMARY KEY,
+            kind VARCHAR(10) CHARACTER SET ascii NOT NULL,   -- "login" (failed) or "register"
+            username VARCHAR(30) CHARACTER SET ascii NULL,
+            ip_hash CHAR(64) CHARACTER SET ascii NOT NULL,
+            attempted_at DATETIME NOT NULL,                  -- UTC
+            INDEX idx_attempts (kind, attempted_at)
+        )
+        """
+    )
+    # Answers belong to a user. Old answers stay NULL until claimed (see claimLegacyData).
+    addColumn("answers", "user_id", "INT NULL AFTER id")
+    if not constraintExists("answers", "fk_answers_user"):
+        execute(
+            "ALTER TABLE answers ADD CONSTRAINT fk_answers_user "
+            "FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE"
+        )
+
+    # 5. One-off: more A2, B1 and B2 content (content_seed.py). Runs once, so a card
+    #    removed later doesn't come back; anything already there is skipped.
+    if not stepDone("seed_content_a2_b2"):
+        seedContent()
+        markDone("seed_content_a2_b2")
+
+
+def seedContent():
+    import content_seed as c
+
+    have = {r["german"] for r in query("SELECT german FROM words")}
+    for german, english, level in c.SENTENCES:
+        if german not in have:
+            execute("INSERT INTO words (english, german, level) VALUES (%s, %s, %s)", (english, german, level))
+    have = {r["word"] for r in query("SELECT word FROM der")}
+    for word, article, plural, english, level in c.NOUNS:
+        if word not in have:
+            execute("INSERT INTO der (word, article, plural, english, level) VALUES (%s, %s, %s, %s, %s)",
+                    (word, article, plural, english, level))
+    have = {r["infinitive"] for r in query("SELECT infinitive FROM verbs")}
+    for infinitive, english, level in c.VERBS:
+        if infinitive not in have:
+            execute("INSERT INTO verbs (infinitive, english, level) VALUES (%s, %s, %s)", (infinitive, english, level))
+    for sentence, english, case, reason, level in c.CASE_SENTENCES:
+        execute(  # sentence is UNIQUE, so IGNORE skips ones already there
+            "INSERT IGNORE INTO case_sentences (sentence, english, grammatical_case, reason, level) "
+            "VALUES (%s, %s, %s, %s, %s)",
+            (sentence, english, case, reason, level),
+        )
+
+
+def constraintExists(table: str, name: str) -> bool:
+    row = query_one(
+        "SELECT COUNT(*) AS n FROM information_schema.TABLE_CONSTRAINTS "
+        "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND CONSTRAINT_NAME = %s",
+        (table, name),
+    )
+    return row["n"] > 0
+
+
+# Before accounts, every confidence lived in a column of the content tables.
+# (table, old column, quiz key in user_progress)
+LEGACY_CONFIDENCE = [
+    ("words", "confidence_read", "sentences"),
+    ("words", "confidence_write", "translate"),
+    ("words", "confidence_order", "order"),
+    ("words", "confidence_listen", "listen"),
+    ("der", "confidence", "der"),
+    ("der", "confidence_write", "nouns"),
+    ("der", "confidence_plural", "plural"),
+    ("der", "confidence_case", "cases"),
+    ("verbs", "confidence", "verbs"),
+    ("case_sentences", "confidence", "which_case"),
+]
+
+
+def claimLegacyData(user_id: int) -> bool:
+    """One-off: give the pre-accounts progress (confidences, settings, answers) to this
+    user. Runs at most once ever (for one account); returns True if it ran now.
+    The old confidence columns are left in place as a backup."""
+    # Claim the step first, so two workers can't both run it
+    _, claimed = execute("INSERT IGNORE INTO app_state (name, value) VALUES ('migration:claim_legacy', %s)",
+                         (str(user_id),))
+    if not claimed:
+        return False
+    for table, column, quiz in LEGACY_CONFIDENCE:
+        if columnExists(table, column):
+            # 0.5 is the default, so those rows mean "never answered" and aren't copied
+            execute(
+                f"INSERT IGNORE INTO user_progress (user_id, quiz, card_id, confidence) "
+                f"SELECT %s, %s, id, {column} FROM {table} WHERE {column} <> 0.5",
+                (user_id, quiz),
+            )
+    for row in query("SELECT name, value FROM app_state WHERE name LIKE 'setting:%%'"):
+        execute("INSERT IGNORE INTO user_settings (user_id, name, value) VALUES (%s, %s, %s)",
+                (user_id, row["name"].split(":", 1)[1], row["value"]))
+    execute("UPDATE answers SET user_id = %s WHERE user_id IS NULL", (user_id,))
+    return True
+
+
+if __name__ == "__main__":
+    import sys
+
+    from dotenv import load_dotenv
+
+    load_dotenv()
+    import db
+
+    db.init_db()  # creates the base tables, then runs migrate()
+    print("migrations applied")
+    for table in ("words", "der", "verbs", "case_sentences"):
+        counts = {r["level"]: r["n"] for r in query(f"SELECT level, COUNT(*) AS n FROM {table} GROUP BY level")}
+        print(f"  {table}: {counts}")
+
+    if len(sys.argv) == 3 and sys.argv[1] == "claim-old-data":
+        username = sys.argv[2].strip().lower()
+        user = query_one("SELECT id FROM users WHERE username = %s", (username,))
+        if user is None:
+            sys.exit(f"no account called {username!r}: sign up on the site first")
+        done = query_one("SELECT value FROM app_state WHERE name = 'migration:claim_legacy'")
+        if done:
+            sys.exit(f"the old data was already moved (to account id {done['value']}); nothing changed")
+        claimLegacyData(user["id"])
+        n = lambda t: query_one(f"SELECT COUNT(*) AS n FROM {t} WHERE user_id = %s", (user["id"],))["n"]
+        print(f"old data moved to {username}: {n('user_progress')} confidences, "
+              f"{n('answers')} answers, {n('user_settings')} settings")
+    elif len(sys.argv) > 1:
+        sys.exit("usage: python migrations.py [claim-old-data <username>]")
