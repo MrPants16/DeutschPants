@@ -63,6 +63,24 @@
         </section>
 
         <section class="panel account-form">
+            <h3>E-Mail <span class="en">(Email, optional)</span></h3>
+            <p>
+                {% if current_user.email %}Your email: <b>{{ current_user.email }}</b>.{% else %}You haven't added an email.{% endif %}
+                You always log in with your username. Leave the field empty to remove your email.
+            </p>
+            <form method="post" action="{{ url_for('accounts.change_email') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="text" name="username" value="{{ current_user.username }}" autocomplete="username" hidden>
+                <label>E-Mail <span class="en">(Email)</span>
+                    <input type="email" name="email" value="{{ current_user.email or '' }}" maxlength="254"
+                           autocomplete="email" autocapitalize="none" spellcheck="false"></label>
+                <label>Aktuelles Passwort <span class="en">(Current password)</span>
+                    <input type="password" name="current" required maxlength="128" autocomplete="current-password"></label>
+                <button type="submit" class="account-btn">E-Mail speichern <span class="en">(Save email)</span></button>
+            </form>
+        </section>
+
+        <section class="panel account-form">
             <h3>Passwort ändern <span class="en">(Change password)</span></h3>
             <p>Changing it logs you out on every other device.</p>
             <form method="post" action="{{ url_for('accounts.change_password') }}">

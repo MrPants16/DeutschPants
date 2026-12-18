@@ -108,7 +108,7 @@ def loadUser():
     user_id = session.get("user_id")
     if user_id is None:
         return
-    row = query_one("SELECT id, username, session_version FROM users WHERE id = %s", (user_id,))
+    row = query_one("SELECT id, username, email, session_version FROM users WHERE id = %s", (user_id,))
     if row is None or row["session_version"] != session.get("sv"):
         session.clear()
         return
@@ -321,6 +321,24 @@ def change_password():
                              (g.user["id"],))
             startSession(user)  # this device stays logged in, every other one is logged out
             flash("Password changed. You've been logged out on every other device.", "good")
+    return redirect(url_for("settings") + "#konto")
+
+
+@bp.route("/account/email", methods=["POST"])
+@loginRequired
+def change_email():
+    """Add, change or remove (empty field) your email. Needs your password, because a
+    password reset by email would one day let whoever has the email into the account."""
+    if verifyCurrentPassword(request.form.get("current", "")):
+        email: str = (request.form.get("email", "") or "").strip()
+        problem: str | None = emailProblem(email)
+        if problem:
+            flash(problem, "bad")
+        elif email == (g.user["email"] or ""):
+            flash("That's already your email.", "good")
+        else:
+            execute("UPDATE users SET email = %s WHERE id = %s", (email or None, g.user["id"]))
+            flash("Email saved." if email else "Email removed.", "good")
     return redirect(url_for("settings") + "#konto")
 
 
