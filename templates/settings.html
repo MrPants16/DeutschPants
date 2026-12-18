@@ -6,6 +6,10 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/pages.css') }}">
 {% endblock %}
 
+{# Account messages go under the Konto heading: the forms send you back to #konto,
+   so a message at the top of the page would be off-screen #}
+{% block flashes %}{% if not current_user %}{% include "partials/flashes.html" %}{% endif %}{% endblock %}
+
 {% block main %}
     <h2 class="page-title">Einstellungen</h2>
 
@@ -53,13 +57,17 @@
         <p class="save-status" id="save-status"></p>
 
         {# ===== Konto (account) ===== #}
+        {# Every form here posts to accounts.py, needs the CSRF token, and (except Überall abmelden)
+           your current password. The hidden username field helps password managers. #}
         <h2 class="page-title section-gap" id="konto">Konto <span class="en">(Account)</span></h2>
+        {% include "partials/flashes.html" %}
 
-        <section class="panel setting">
-            <div class="setting-text">
-                <h3>Benutzername <span class="en">(Username)</span></h3>
-                <p><b>{{ current_user.username }}</b></p>
-            </div>
+        <section class="panel account-form">
+            <h3>Benutzername <span class="en">(Username)</span></h3>
+            <p class="account-facts">
+                <b>{{ current_user.username }}</b>
+                <span>Mitglied seit <span class="en">(member since)</span> {{ current_user.created_at.strftime("%d.%m.%Y") }}</span>
+            </p>
         </section>
 
         <section class="panel account-form">
@@ -71,10 +79,10 @@
             <form method="post" action="{{ url_for('accounts.change_email') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="text" name="username" value="{{ current_user.username }}" autocomplete="username" hidden>
-                <label>E-Mail <span class="en">(Email)</span>
+                <label><span class="label-text">E-Mail <span class="en">(Email)</span></span>
                     <input type="email" name="email" value="{{ current_user.email or '' }}" maxlength="254"
                            autocomplete="email" autocapitalize="none" spellcheck="false"></label>
-                <label>Aktuelles Passwort <span class="en">(Current password)</span>
+                <label><span class="label-text">Aktuelles Passwort <span class="en">(Current password)</span></span>
                     <input type="password" name="current" required maxlength="128" autocomplete="current-password"></label>
                 <button type="submit" class="account-btn">E-Mail speichern <span class="en">(Save email)</span></button>
             </form>
@@ -86,13 +94,23 @@
             <form method="post" action="{{ url_for('accounts.change_password') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="text" name="username" value="{{ current_user.username }}" autocomplete="username" hidden>
-                <label>Aktuelles Passwort <span class="en">(Current password)</span>
+                <label><span class="label-text">Aktuelles Passwort <span class="en">(Current password)</span></span>
                     <input type="password" name="current" required maxlength="128" autocomplete="current-password"></label>
-                <label>Neues Passwort <span class="en">(New password, 10+ characters)</span>
+                <label><span class="label-text">Neues Passwort <span class="en">(New password, 10+ characters)</span></span>
                     <input type="password" name="password" required minlength="10" maxlength="128" autocomplete="new-password"></label>
-                <label>Neues Passwort wiederholen <span class="en">(Repeat new password)</span>
+                <label><span class="label-text">Neues Passwort wiederholen <span class="en">(Repeat new password)</span></span>
                     <input type="password" name="password2" required minlength="10" maxlength="128" autocomplete="new-password"></label>
                 <button type="submit" class="account-btn">Passwort ändern <span class="en">(Change password)</span></button>
+            </form>
+        </section>
+
+        <section class="panel account-form">
+            <h3>Überall abmelden <span class="en">(Log out everywhere)</span></h3>
+            <p>Logs you out on every other phone, tablet and computer, but not here. Use it if you lost a device
+               or logged in on a computer that isn't yours.</p>
+            <form method="post" action="{{ url_for('accounts.logout_everywhere') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="account-btn">Überall abmelden <span class="en">(Log out everywhere)</span></button>
             </form>
         </section>
 
@@ -108,7 +126,8 @@
             <form method="post" action="{{ url_for('accounts.delete_account') }}"
                   onsubmit="return confirm('Delete your account and all its data for good?');">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <label>Passwort <span class="en">(Password, to confirm)</span>
+                <input type="text" name="username" value="{{ current_user.username }}" autocomplete="username" hidden>
+                <label><span class="label-text">Passwort <span class="en">(Password, to confirm)</span></span>
                     <input type="password" name="current" required maxlength="128" autocomplete="current-password"></label>
                 <button type="submit" class="account-btn danger-btn">Konto löschen <span class="en">(Delete account)</span></button>
             </form>

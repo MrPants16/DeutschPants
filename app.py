@@ -4,7 +4,8 @@ from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 
-from flask import Flask, jsonify, redirect, render_template, request, session, url_for
+from flask import Flask, Response, g, jsonify, redirect, render_template, request, session, url_for
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from db import execute, init_db, initApp, query, query_one
 import german
@@ -29,6 +30,50 @@ if len(app.config["SECRET_KEY"] or "") < 32:
     app.logger.warning("SECRET_KEY is short: use 32+ random characters, e.g. python -c \"import secrets; print(secrets.token_urlsafe(48))\"")
 app.register_blueprint(accounts.bp)
 initApp(app)  # one database connection per request (db.py)
+
+# Behind a reverse proxy (nginx, Caddy, Traefik, a Cloudflare tunnel ...) every request seems to
+# come from the proxy, so all visitors would share one IP for the login/sign-up/DeepL limits.
+# Set TRUSTED_PROXIES=1 in .env (the number of proxies in front of the app) to use the real
+# visitor IP from X-Forwarded-For. Leave it unset when nothing sits in front: then that
+# header could be faked by anyone.
+TRUSTED_PROXIES: int = int(os.getenv("TRUSTED_PROXIES", "0") or 0)
+if TRUSTED_PROXIES > 0:
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=TRUSTED_PROXIES, x_proto=TRUSTED_PROXIES,  # type: ignore
+                            x_host=TRUSTED_PROXIES)
+
+# Content-Security-Policy: only this site's own files may load, nothing can be framed,
+# and forms can only post here. 'unsafe-inline' is still needed for scripts because the
+# templates use onclick="..." handlers (and numbers.html has an inline <script>).
+CONTENT_SECURITY_POLICY: str = "; ".join([
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+])
+
+
+@app.after_request
+def securityHeaders(response: Response) -> Response:
+    """Headers that make the browser stricter: no framing (clickjacking), no MIME sniffing,
+    no full URLs sent to other sites, no camera/mic/location. Pages for a logged-in user
+    aren't stored in the browser cache, so the next person on a shared computer can't
+    open them with the Back button."""
+    headers = response.headers
+    headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+    headers.setdefault("X-Frame-Options", "DENY")
+    headers.setdefault("X-Content-Type-Options", "nosniff")
+    headers.setdefault("Referrer-Policy", "same-origin")
+    headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
+    if app.config["SESSION_COOKIE_SECURE"]:  # only once the site runs on https
+        headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    if g.get("user") and request.endpoint != "static":
+        headers["Cache-Control"] = "no-store"
+    return response
 client = deepl.DeepLClient(os.getenv("DEEPL_KEY")) # type: ignore
 
 

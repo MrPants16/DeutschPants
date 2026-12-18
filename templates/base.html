@@ -41,11 +41,9 @@
         </div>
     </header>
 
-    {% with messages = get_flashed_messages(with_categories=true) %}
-        {% for category, message in messages %}
-            <p class="flash flash-{{ category }}">{{ message }}</p>
-        {% endfor %}
-    {% endwith %}
+    {# Messages after a form (saved, wrong password ...). A page can show them somewhere
+       else by overriding this block and including partials/flashes.html there. #}
+    {% block flashes %}{% include "partials/flashes.html" %}{% endblock %}
 
     {% if daily_banner %}
         <div class="daily-banner">

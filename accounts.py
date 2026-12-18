@@ -10,7 +10,7 @@ Security in short:
   - Wrong username and wrong password give the same message.
   - Failed logins are rate limited per username and per (hashed) IP; sign-ups per IP.
   - Every POST needs the CSRF token from the page, so other sites can't post as you.
-  - Changing your password logs out every other device (session_version).
+  - Changing your password, or "Überall abmelden", logs out every other device (session_version).
 
 There are no admin accounts on this site: every account is a normal learner.
 Progress from before accounts existed is moved to an account by hand, on the server:
@@ -108,7 +108,8 @@ def loadUser():
     user_id = session.get("user_id")
     if user_id is None:
         return
-    row = query_one("SELECT id, username, email, session_version FROM users WHERE id = %s", (user_id,))
+    row = query_one("SELECT id, username, email, created_at, session_version FROM users WHERE id = %s",
+                    (user_id,))
     if row is None or row["session_version"] != session.get("sv"):
         session.clear()
         return
@@ -312,6 +313,8 @@ def change_password():
     if verifyCurrentPassword(request.form.get("current", "")):
         new, repeat = request.form.get("password", ""), request.form.get("password2", "")
         problem = passwordProblem(g.user["username"], new, repeat)
+        if problem is None and new == request.form.get("current", ""):
+            problem = "Your new password is the same as your current one."
         if problem:
             flash(problem, "bad")
         else:
@@ -321,6 +324,18 @@ def change_password():
                              (g.user["id"],))
             startSession(user)  # this device stays logged in, every other one is logged out
             flash("Password changed. You've been logged out on every other device.", "good")
+    return redirect(url_for("settings") + "#konto")
+
+
+@bp.route("/account/logout-everywhere", methods=["POST"])
+@loginRequired
+def logout_everywhere():
+    """Log out every other device (e.g. a lost phone, a shared computer), keeping this one.
+    Login cookies carry the session_version, so +1 makes every older cookie worthless."""
+    execute("UPDATE users SET session_version = session_version + 1 WHERE id = %s", (g.user["id"],))
+    user = query_one("SELECT id, username, session_version FROM users WHERE id = %s", (g.user["id"],))
+    startSession(user)
+    flash("You've been logged out on every other device.", "good")
     return redirect(url_for("settings") + "#konto")
 
 
