@@ -21,8 +21,10 @@ app.config.update(
     SECRET_KEY=os.getenv("SECRET_KEY"),
     SESSION_COOKIE_HTTPONLY=True,      # page scripts can't read the login cookie
     SESSION_COOKIE_SAMESITE="Lax",     # other sites can't send it along with their requests
-    # Set SESSION_COOKIE_SECURE=1 in .env once the site runs on https (the cookie is then never sent over http)
-    SESSION_COOKIE_SECURE=os.getenv("SESSION_COOKIE_SECURE") == "1",
+    # The login cookie is only ever sent over https (on by default). To test over plain http
+    # from another device (e.g. http://192.168.x.x:5000), set SESSION_COOKIE_SECURE=0 in .env.
+    # http://localhost works either way: browsers treat it as secure.
+    SESSION_COOKIE_SECURE=os.getenv("SESSION_COOKIE_SECURE", "1") != "0",
     PERMANENT_SESSION_LIFETIME=timedelta(days=30),  # how long you stay logged in
     MAX_CONTENT_LENGTH=64 * 1024,      # no request here needs more than this
 )
@@ -109,7 +111,7 @@ DECAY_MAX_CATCHUP_DAYS = 30  # if the server was off for days, catch up at most 
 TIMEZONE = ZoneInfo("America/Edmonton")
 
 # Heute lernen: how many cards one daily session has, and how far back "mistakes" look
-DAILY_SESSION_SIZE = 20
+DAILY_SESSION_SIZE = 10
 MISTAKES_DAYS = 7
 
 LEVELS = ("A1", "A2", "B1", "B2")  # also in migrations.py (the level columns)
