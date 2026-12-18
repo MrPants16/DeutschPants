@@ -10,6 +10,13 @@
 {% block main %}
     <h2 class="page-title">Übersetzer</h2>
 
+    {# Guests can't translate: DeepL costs characters, so the Übersetzer is for accounts only #}
+    {% if not current_user %}
+        {% set prompt_text = "The Übersetzer is only for accounts, so the free translations aren't used up anonymously." %}
+        {% set prompt_after = "to use it." %}
+        {% include "partials/login_prompt.html" %}
+    {% endif %}
+
     <div class="translator">
         {# Direction: German -> English or English -> German. The swap button flips it. #}
         <div class="translator-direction">
@@ -22,7 +29,8 @@
         <div class="translator-panes">
             <div class="pane">
                 <textarea id="translator-input" class="translator-text" lang="de"
-                          maxlength="{{ max_chars }}" placeholder="Text auf Deutsch eingeben..." autofocus></textarea>
+                          maxlength="{{ max_chars }}" placeholder="Text auf Deutsch eingeben..."
+                          {{ "autofocus" if current_user else "disabled" }}></textarea>
                 <div class="pane-footer">
                     <span class="char-count" id="char-count">0 / {{ max_chars }}</span>
                     {{ umlaut_buttons("translator-input") }}
@@ -40,7 +48,8 @@
             </div>
         </div>
 
-        <button type="button" class="translate-btn" id="translate-btn" onclick="translateText()">Übersetzen</button>
+        <button type="button" class="translate-btn" id="translate-btn" onclick="translateText()"
+                {{ "disabled" if not current_user }}>Übersetzen</button>
         <p class="translator-hint">Tip: <kbd>Ctrl</kbd> + <kbd>Enter</kbd> translates too.</p>
     </div>
 {% endblock %}

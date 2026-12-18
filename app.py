@@ -1,4 +1,4 @@
-import os, random, re, deepl
+import hashlib, os, random, re, deepl
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 
 from flask import Flask, jsonify, redirect, render_template, request, session, url_for
 
-from db import execute, init_db, query, query_one
+from db import execute, init_db, initApp, query, query_one
 import german
 
 load_dotenv()
@@ -28,6 +28,7 @@ app.config.update(
 if len(app.config["SECRET_KEY"] or "") < 32:
     app.logger.warning("SECRET_KEY is short: use 32+ random characters, e.g. python -c \"import secrets; print(secrets.token_urlsafe(48))\"")
 app.register_blueprint(accounts.bp)
+initApp(app)  # one database connection per request (db.py)
 client = deepl.DeepLClient(os.getenv("DEEPL_KEY")) # type: ignore
 
 
@@ -245,6 +246,7 @@ def applyDailyDecay() -> int:
                     (DECAY_AMOUNT, DECAY_THRESHOLD),
                 )
                 applied += 1
+            purgeDeeplTables()  # the once-a-day clean-up rides along with the decay
 
     _decay_checked_on = today
     return applied
@@ -359,16 +361,89 @@ def getVerb(exclude_id=None, only_id=None) -> dict | None:
         verb["person"] = random.choice(list(PERSON_ENDINGS))
     return verb
 
-def translateStr(inputStr, toEnglish: bool = False) -> str:
-    """Translate between English and German. Default is English -> German."""
-    inputStr = inputStr.strip()
-    if toEnglish:
-        srcLang="DE"
-        trgLang="EN-US"
+# ===================== DeepL: limits and saved translations =====================
+# Every DeepL call uses up characters from your DeepL plan, so:
+#   - each account (or, for guests, each IP) can send DEEPL_CHARS_PER_DAY characters a day,
+#   - everyone together can send DEEPL_CHARS_PER_DAY_SITE (set it under your plan's limit),
+#   - quiz checks save DeepL's answers in translation_cache, so the same text
+#     (a card's English, a common answer) is only ever sent once. Only a hash of the text
+#     is stored as the key, and nothing links it to a user. The Übersetzer page isn't
+#     cached: that's whatever people type, and it's rarely the same twice.
+DEEPL_CHARS_PER_DAY = 20_000
+DEEPL_CHARS_PER_DAY_SITE = 200_000
+DEEPL_USAGE_KEPT = timedelta(days=2)      # usage rows are only needed for the last 24 hours
+TRANSLATION_CACHE_KEPT = timedelta(days=180)
+CHECK_ANSWER_MAX_CHARS = 300              # longest answer a quiz check sends to DeepL
+
+DEEPL_LIMIT_MESSAGE = "You've reached today's translation limit. Please try again tomorrow."
+DEEPL_FAILED_MESSAGE = "Translation isn't working right now. Please try again in a few minutes."
+
+
+class DeepLLimitReached(Exception):
+    """This user/IP (or the whole site) has used up today's DeepL characters."""
+
+
+def deeplCharsUsed() -> tuple[int, int]:
+    """Characters sent to DeepL in the last 24 hours: (by you, by everyone).
+    "You" is your account, or your (hashed) IP for guests."""
+    since = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=24)
+    userId = currentUserId()
+    if userId is not None:
+        mine = query_one("SELECT COALESCE(SUM(chars), 0) AS n FROM deepl_usage "
+                         "WHERE used_at >= %s AND user_id = %s", (since, userId))
     else:
-        srcLang="EN"  # source languages have no region (EN-US is only valid as a target)
-        trgLang="DE"
-    result: str = client.translate_text(inputStr, source_lang=srcLang, target_lang=trgLang).text # type: ignore
+        mine = query_one("SELECT COALESCE(SUM(chars), 0) AS n FROM deepl_usage "
+                         "WHERE used_at >= %s AND user_id IS NULL AND ip_hash = %s", (since, accounts.ipHash()))
+    everyone = query_one("SELECT COALESCE(SUM(chars), 0) AS n FROM deepl_usage WHERE used_at >= %s", (since,))
+    return int(mine["n"]), int(everyone["n"])
+
+
+def checkDeeplBudget(chars: int) -> None:
+    """Raise DeepLLimitReached if sending `chars` more characters would go over a limit."""
+    mine, everyone = deeplCharsUsed()
+    if mine + chars > DEEPL_CHARS_PER_DAY or everyone + chars > DEEPL_CHARS_PER_DAY_SITE:
+        raise DeepLLimitReached()
+
+
+def recordDeeplUsage(chars: int) -> None:
+    execute("INSERT INTO deepl_usage (user_id, ip_hash, chars, used_at) VALUES (%s, %s, %s, %s)",
+            (currentUserId(), accounts.ipHash(), chars, datetime.now(timezone.utc).replace(tzinfo=None)))
+
+
+def purgeDeeplTables() -> None:
+    """Delete usage rows nobody counts any more, and old saved translations (run once a day)."""
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    execute("DELETE FROM deepl_usage WHERE used_at < %s", (now - DEEPL_USAGE_KEPT,))
+    execute("DELETE FROM translation_cache WHERE created_at < %s", (now - TRANSLATION_CACHE_KEPT,))
+
+
+def translateStr(inputStr: str, toEnglish: bool = False, cache: bool = False) -> str:
+    """Translate between English and German. Default is English -> German.
+    cache=True: use (and save) the translation_cache, for quiz checks.
+    Raises DeepLLimitReached when today's limit is used up, deepl.DeepLException if DeepL fails."""
+    text: str = inputStr.strip()
+    direction: str = "de-en" if toEnglish else "en-de"
+    sourceHash: str = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    if cache:
+        row = query_one("SELECT translation FROM translation_cache WHERE direction = %s AND source_hash = %s",
+                        (direction, sourceHash))
+        if row is not None:
+            return row["translation"]
+
+    checkDeeplBudget(len(text))
+    if toEnglish:
+        srcLang = "DE"
+        trgLang = "EN-US"
+    else:
+        srcLang = "EN"  # source languages have no region (EN-US is only valid as a target)
+        trgLang = "DE"
+    result: str = client.translate_text(text, source_lang=srcLang, target_lang=trgLang).text  # type: ignore
+    recordDeeplUsage(len(text))
+
+    if cache:
+        execute("INSERT IGNORE INTO translation_cache (direction, source_hash, translation, created_at) "
+                "VALUES (%s, %s, %s, %s)",
+                (direction, sourceHash, result, datetime.now(timezone.utc).replace(tzinfo=None)))
     return result
 
 
@@ -488,7 +563,7 @@ TRANSLATOR_MAX_CHARS = 5000
 
 @app.route("/translator")
 def translator():
-    return render_template("translator.html", max_chars=TRANSLATOR_MAX_CHARS)
+    return render_template("translator.html", max_chars=TRANSLATOR_MAX_CHARS)  # guests see a login prompt
 
 
 # =====================================================================
@@ -505,6 +580,9 @@ GRAMMAR_GROUPS = [
         ("perfekt_haben_sein", "Perfekt: haben oder sein?", "A1"),
         ("reflexive_verbs", "Reflexive Verben (sich freuen)", "A2"),
         ("praeteritum", "Präteritum (war, hatte, konnte)", "A2"),
+        ("verbs_prepositions", "Verben mit Präpositionen (warten auf, denken an)", "B1"),
+        ("futur1", "Futur I (ich werde … machen)", "B1"),
+        ("plusquamperfekt", "Plusquamperfekt (hatte gemacht, war gegangen)", "B1"),
         ("konjunktiv2", "Konjunktiv II (würde, wäre, hätte)", "B1"),
         ("konjunktiv2_past", "Konjunktiv II Vergangenheit (hätte gemacht, wäre gegangen)", "B2"),
         ("konjunktiv1", "Konjunktiv I: indirekte Rede (er sagt, er sei …)", "B2"),
@@ -514,6 +592,9 @@ GRAMMAR_GROUPS = [
         ("word_order", "Das Verb an Position 2", "A1"),
         ("weil_denn", "weil, dass, denn: Wo steht das Verb?", "A2"),
         ("relative_clauses", "Relativsätze (der Mann, der …)", "B1"),
+        ("infinitive_zu", "Infinitiv mit zu (um … zu, ohne … zu)", "B1"),
+        ("indirect_questions", "Indirekte Fragen (Weißt du, wo …? / ob …)", "B1"),
+        ("temporal_clauses", "Zeit-Nebensätze (bevor, nachdem, während, bis)", "B1"),
         ("connectors", "Zweiteilige Konnektoren (sowohl … als auch, je … desto)", "B2"),
         ("participles", "Partizipien als Adjektive (die beschlossenen Maßnahmen)", "B2"),
     ]),
@@ -521,6 +602,7 @@ GRAMMAR_GROUPS = [
         ("prep_cases", "Präpositionen mit Akkusativ oder Dativ", "A1"),
         ("nach_zu", "nach, zu, in, bei: Wohin gehe ich?", "A1"),
         ("im_ins", "im oder ins? (Wo? / Wohin?)", "A2"),
+        ("n_declension", "n-Deklination (der Kollege → den Kollegen)", "B1"),
         ("genitive_prepositions", "Präpositionen mit Genitiv (wegen, trotz, angesichts …)", "B2"),
     ]),
     ("Adjektive & Endungen", [
@@ -575,7 +657,10 @@ def grammar():
 
 @app.route("/api/translator", methods=["POST"])
 def api_translator():
-    """Translate free text with DeepL. JSON: {"text": "...", "direction": "de-en" or "en-de"}"""
+    """Translate free text with DeepL. JSON: {"text": "...", "direction": "de-en" or "en-de"}
+    Only for logged-in users, so nobody can use up the DeepL quota anonymously."""
+    if currentUserId() is None:
+        return jsonify({"error": "Log in to use the Übersetzer."}), 401
     data = request.get_json(silent=True) or {}
     text = (data.get("text") or "").strip()
     direction = data.get("direction")
@@ -589,8 +674,11 @@ def api_translator():
 
     try:
         translation = translateStr(text, toEnglish=(direction == "de-en"))
+    except DeepLLimitReached:
+        return jsonify({"error": DEEPL_LIMIT_MESSAGE}), 429
     except deepl.DeepLException as e:
-        return jsonify({"error": f"translation failed: {e}"}), 502
+        app.logger.warning("DeepL failed (translator): %s", e)
+        return jsonify({"error": DEEPL_FAILED_MESSAGE}), 502
 
     return jsonify({"translation": translation, "direction": direction})
 
@@ -727,27 +815,35 @@ def check_translate():
         return jsonify({"error": "id (integer) is required"}), 400
     if not answer:
         return jsonify({"error": "answer is required"}), 400
+    if len(answer) > CHECK_ANSWER_MAX_CHARS:
+        return jsonify({"error": f"Your answer is too long (max {CHECK_ANSWER_MAX_CHARS} characters)."}), 400
 
     row = query_one("SELECT english, german FROM words WHERE id = %s", (word_id,))
     if row is None:
         return jsonify({"error": f"no sentence with id {word_id}"}), 404
     english, german = row["english"], row["german"]
 
-    try:
-        # What the user's German means in English (also shown as feedback)
-        answer_in_english = translateStr(answer, toEnglish=True)
-        correct = (
-            normalizeSentence(answer) == normalizeSentence(german)
-            # Only if DeepL actually translated it: English typed in comes back
-            # unchanged and would otherwise "mean" the right thing
-            or (normalizeSentence(answer_in_english) == normalizeSentence(english)
-                and normalizeSentence(answer_in_english) != normalizeSentence(answer))
-        )
-        if not correct:
-            correct = normalizeSentence(answer) == normalizeSentence(translateStr(english))
-    except deepl.DeepLException as e:
-        # Don't touch confidence if the check itself failed
-        return jsonify({"error": f"translation check failed: {e}"}), 502
+    # Exactly the stored German: right, no DeepL call needed
+    correct = normalizeSentence(answer) == normalizeSentence(german)
+    answer_in_english = None
+
+    if not correct:
+        try:
+            # What the user's German means in English (also shown as feedback)
+            answer_in_english = translateStr(answer, toEnglish=True, cache=True)
+            correct = (
+                # Only if DeepL actually translated it: English typed in comes back
+                # unchanged and would otherwise "mean" the right thing
+                (normalizeSentence(answer_in_english) == normalizeSentence(english)
+                 and normalizeSentence(answer_in_english) != normalizeSentence(answer))
+                or normalizeSentence(answer) == normalizeSentence(translateStr(english, cache=True))
+            )
+        # Don't touch confidence if the check itself couldn't run
+        except DeepLLimitReached:
+            return jsonify({"error": DEEPL_LIMIT_MESSAGE + " Until then only the exact answer is accepted."}), 429
+        except deepl.DeepLException as e:
+            app.logger.warning("DeepL failed (translate check): %s", e)
+            return jsonify({"error": DEEPL_FAILED_MESSAGE}), 502
 
     rating = TRANSLATE_CORRECT_RATING if correct else TRANSLATE_WRONG_RATING
     new_confidence = changeConfidence("translate", word_id, rating)
@@ -759,7 +855,7 @@ def check_translate():
         "german": german,  # the stored answer, only revealed after checking
         "answer_display": german,  # what translate.js shows as "Answer: ..."
         "english": english,
-        "answer_in_english": answer_in_english,
+        "answer_in_english": answer_in_english,  # None when it matched without DeepL
         "confidence": new_confidence,
     })
 
@@ -791,6 +887,8 @@ def check_noun():
         return jsonify({"error": "id (integer) is required"}), 400
     if not answer:
         return jsonify({"error": "answer is required"}), 400
+    if len(answer) > CHECK_ANSWER_MAX_CHARS:
+        return jsonify({"error": f"Your answer is too long (max {CHECK_ANSWER_MAX_CHARS} characters)."}), 400
 
     row = query_one("SELECT word, article, english FROM der WHERE id = %s", (noun_id,))
     if row is None:
@@ -804,18 +902,21 @@ def check_noun():
     if not correct:
         try:
             # What the user's word means in English (also shown as feedback)
-            answer_in_english = translateStr(answer, toEnglish=True)
+            answer_in_english = translateStr(answer, toEnglish=True, cache=True)
             means = normalizeNoun(answer_in_english, ENGLISH_ARTICLES)
             correct = (
                 # Only if DeepL actually translated it: typing the English word
                 # ("head") comes back unchanged and would otherwise count
                 (means == normalizeNoun(english, ENGLISH_ARTICLES)
                  and means != normalizeNoun(answer, ENGLISH_ARTICLES))
-                or typed == normalizeNoun(translateStr(stripParens(english)), GERMAN_ARTICLES)
+                or typed == normalizeNoun(translateStr(stripParens(english), cache=True), GERMAN_ARTICLES)
             )
+        # Don't touch confidence if the check itself couldn't run
+        except DeepLLimitReached:
+            return jsonify({"error": DEEPL_LIMIT_MESSAGE + " Until then only the exact answer is accepted."}), 429
         except deepl.DeepLException as e:
-            # Don't touch confidence if the check itself failed
-            return jsonify({"error": f"translation check failed: {e}"}), 502
+            app.logger.warning("DeepL failed (noun check): %s", e)
+            return jsonify({"error": DEEPL_FAILED_MESSAGE}), 502
 
     rating = TRANSLATE_CORRECT_RATING if correct else TRANSLATE_WRONG_RATING
     new_confidence = changeConfidence("nouns", noun_id, rating)

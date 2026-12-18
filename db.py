@@ -10,10 +10,12 @@ Connection settings come from environment variables (.env):
 import os
 
 import pymysql
+import pymysql.connections
 import pymysql.cursors
+from flask import Flask, g, has_app_context
 
 
-def get_conn():
+def get_conn() -> pymysql.connections.Connection:
     """Open a new MySQL connection. Rows come back as dicts, and every
     statement is committed straight away (autocommit)."""
     return pymysql.connect(
@@ -29,17 +31,62 @@ def get_conn():
     )
 
 
-def query(sql: str, params: tuple = ()) -> list[dict]:
-    """Run a SELECT and return every row as a dict."""
-    conn = get_conn()
+# During a request every query shares one connection (opened on the first query, closed
+# when the request ends), so a page doesn't connect to MySQL again for every query.
+# Outside a request (app start-up, migrations.py on the command line) each query gets its own.
+
+def requestConnection() -> tuple[pymysql.connections.Connection, bool]:
+    """(connection, shared). Shared ones belong to the current request: don't close them."""
+    if not has_app_context():
+        return get_conn(), False
+    conn = g.get("dbConn")
+    if conn is None or not conn.open:
+        conn = g.dbConn = get_conn()
+    return conn, True
+
+
+def dropRequestConnection() -> None:
+    """Close the request's connection (if any): when the request ends, or after it broke."""
+    conn = g.pop("dbConn", None)
+    if conn is not None and conn.open:
+        try:
+            conn.close()
+        except pymysql.err.Error:
+            pass  # it was already broken
+
+
+def closeRequestConnection(exception: BaseException | None = None) -> None:
+    dropRequestConnection()
+
+
+def initApp(app: Flask) -> None:
+    """Close each request's connection when the request ends."""
+    app.teardown_appcontext(closeRequestConnection)
+
+
+def run(sql: str, params: tuple, fetch: bool) -> tuple[list[dict], int, int]:
+    """Run one statement: (rows if fetch, last insert id, rows affected)."""
+    conn, shared = requestConnection()
     try:
         with conn.cursor() as cur:
             # "or None": with no params, PyMySQL leaves the SQL alone, so a literal
             # % (e.g. LIKE 'abc%') works; with params, write it as %%
             cur.execute(sql, params or None)
-            return list(cur.fetchall())
+            rows: list[dict] = list(cur.fetchall()) if fetch else []
+            return rows, cur.lastrowid, cur.rowcount
+    except pymysql.err.OperationalError:
+        # Lost connection, server restarted, ...: the next query opens a fresh one
+        if shared:
+            dropRequestConnection()
+        raise
     finally:
-        conn.close()
+        if not shared:
+            conn.close()
+
+
+def query(sql: str, params: tuple = ()) -> list[dict]:
+    """Run a SELECT and return every row as a dict."""
+    return run(sql, params, fetch=True)[0]
 
 
 def query_one(sql: str, params: tuple = ()) -> dict | None:
@@ -50,16 +97,11 @@ def query_one(sql: str, params: tuple = ()) -> dict | None:
 
 def execute(sql: str, params: tuple = ()) -> tuple[int, int]:
     """Run an INSERT/UPDATE/DELETE. Returns (last insert id, rows affected)."""
-    conn = get_conn()
-    try:
-        with conn.cursor() as cur:
-            cur.execute(sql, params or None)  # see query() for why "or None"
-            return cur.lastrowid, cur.rowcount
-    finally:
-        conn.close()
+    _, lastId, affected = run(sql, params, fetch=False)
+    return lastId, affected
 
 
-def init_db():
+def init_db() -> None:
     """Create the tables (words, der, verbs, case_sentences, app_state) if they don't exist yet."""
     conn = get_conn()
     try:

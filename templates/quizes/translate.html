@@ -16,7 +16,7 @@
     {{ typed_card(word, url_for('next_translate'), url_for('check_translate'),
                   front_class="translate-front", empty="No sentences yet.") }}
 
-    {{ grammar_sheet(["word_order", "weil_denn", "kein_nicht", "adjective_endings", "connectors", "passive", "konjunktiv2_past", "relative_clauses", "konjunktiv2"], level=word.level if word else none) }}
+    {{ grammar_sheet(["word_order", "weil_denn", "kein_nicht", "adjective_endings", "connectors", "passive", "konjunktiv2_past", "relative_clauses", "konjunktiv2", "futur1", "infinitive_zu"], level=word.level if word else none) }}
     {% include "partials/umlauts.html" %}
 {% endblock %}
 

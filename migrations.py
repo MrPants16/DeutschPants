@@ -184,6 +184,51 @@ def migrate():
     #    Not unique: nobody can find out whether an email already has an account.
     addColumn("users", "email", "VARCHAR(254) CHARACTER SET utf8mb4 NULL AFTER username")
 
+    # 7. DeepL: characters sent in the last day (for the limits in app.py), and saved
+    #    quiz-check translations so the same text is never sent twice. The cache key is a
+    #    hash of the text; nothing in it is linked to a user. Both are cleaned up daily.
+    execute(
+        """
+        CREATE TABLE IF NOT EXISTS deepl_usage (
+            id BIGINT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NULL,                                -- NULL for guests
+            ip_hash CHAR(64) CHARACTER SET ascii NOT NULL,   -- keyed hash, never the IP itself
+            chars INT NOT NULL,
+            used_at DATETIME NOT NULL,                       -- UTC
+            INDEX idx_usage_time (used_at),
+            FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+        )
+        """
+    )
+    execute(
+        """
+        CREATE TABLE IF NOT EXISTS translation_cache (
+            direction CHAR(5) CHARACTER SET ascii NOT NULL,      -- "en-de" or "de-en"
+            source_hash CHAR(64) CHARACTER SET ascii NOT NULL,   -- sha256 of the text sent
+            translation TEXT NOT NULL,
+            created_at DATETIME NOT NULL,                        -- UTC
+            PRIMARY KEY (direction, source_hash),
+            INDEX idx_cache_time (created_at)
+        ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
+        """
+    )
+
+    # 8. One-off: more "Welcher Fall?" sentences (content_seed.CASE_SENTENCES_MORE)
+    if not stepDone("seed_case_sentences_more"):
+        import content_seed as c
+
+        insertCaseSentences(c.CASE_SENTENCES_MORE)
+        markDone("seed_case_sentences_more")
+
+
+def insertCaseSentences(rows: list[tuple[str, str, str, str, str]]) -> None:
+    for sentence, english, case, reason, level in rows:
+        execute(  # sentence is UNIQUE, so IGNORE skips ones already there
+            "INSERT IGNORE INTO case_sentences (sentence, english, grammatical_case, reason, level) "
+            "VALUES (%s, %s, %s, %s, %s)",
+            (sentence, english, case, reason, level),
+        )
+
 
 def seedContent():
     import content_seed as c
@@ -201,12 +246,7 @@ def seedContent():
     for infinitive, english, level in c.VERBS:
         if infinitive not in have:
             execute("INSERT INTO verbs (infinitive, english, level) VALUES (%s, %s, %s)", (infinitive, english, level))
-    for sentence, english, case, reason, level in c.CASE_SENTENCES:
-        execute(  # sentence is UNIQUE, so IGNORE skips ones already there
-            "INSERT IGNORE INTO case_sentences (sentence, english, grammatical_case, reason, level) "
-            "VALUES (%s, %s, %s, %s, %s)",
-            (sentence, english, case, reason, level),
-        )
+    insertCaseSentences(c.CASE_SENTENCES)
 
 
 def constraintExists(table: str, name: str) -> bool:
