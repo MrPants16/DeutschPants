@@ -16,6 +16,43 @@ window.fetch = (resource, options = {}) => {
     return originalFetch(resource, options);
 };
 
+// ===== Buttons and forms: data-action / data-submit / data-confirm =====
+// The templates have no onclick="..." (the Content-Security-Policy blocks inline scripts),
+// they name the function instead:
+//   <button data-action="loadNextCard">             calls loadNextCard(button, event)
+//   <button data-action="speak" data-arg="0.6">      calls speak(0.6) (numbers become numbers)
+//   <form data-submit="checkVerb">                   calls checkVerb(event) when it's submitted
+//   <form data-confirm="Are you sure?">              asks first; Cancel stops the submit
+// The functions are the page scripts' top-level functions (so they're on window).
+function callAction(name, ...args) {
+    const action = window[name];
+    if (typeof action !== "function") {
+        console.error(`data-action: no function called ${name}`);
+        return;
+    }
+    action(...args);
+}
+
+document.addEventListener("click", (event) => {
+    const element = event.target.closest("[data-action]");
+    if (!element || element.disabled) return;
+    if ("arg" in element.dataset) {
+        const arg = element.dataset.arg;
+        callAction(element.dataset.action, arg !== "" && !isNaN(arg) ? Number(arg) : arg);
+    } else {
+        callAction(element.dataset.action, element, event);
+    }
+});
+
+document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (form.dataset.confirm && !confirm(form.dataset.confirm)) {
+        event.preventDefault();
+        return;
+    }
+    if (form.dataset.submit) callAction(form.dataset.submit, event);
+});
+
 // ===== Umlaut buttons (partials/umlaut_buttons.html) =====
 // Clicking ä/ö/ü/ß types it into the box named in data-target, at the cursor.
 // The ⇧ button (or holding Shift while clicking) types the capital: Ä Ö Ü.

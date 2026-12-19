@@ -44,12 +44,21 @@ def numberToGerman(n: int) -> str:
 
 
 def numberAnswers(n: int) -> set[str]:
-    """Every accepted spelling: "einhundert" or "hundert", "eintausend" or "tausend"."""
-    word = numberToGerman(n)
-    answers = {word}
-    for big in ("hundert", "tausend"):
-        if word.startswith("ein" + big):
-            answers.add(word[3:])
+    """Every accepted spelling. The first word shown as the answer is numberToGerman(n).
+      - "einhundert" or "hundert", "eintausend" or "tausend"
+      - an "und" before the last part under 100, as people often say it:
+        101 "hundertundeins", 1001 "tausendundeins", 2020 "zweitausendundzwanzig"."""
+    word: str = numberToGerman(n)
+    answers: set[str] = {word}
+    if n >= 100 and n % 100:
+        tail: str = _under100(n % 100)
+        head: str = word[:-len(tail)]
+        if head.endswith(("hundert", "tausend")):
+            answers.add(head + "und" + tail)
+    for spelling in list(answers):
+        for big in ("hundert", "tausend"):
+            if spelling.startswith("ein" + big):
+                answers.add(spelling[3:])
     return answers
 
 
@@ -92,7 +101,14 @@ def timeAnswers(hour: int, minute: int) -> list[str]:
     for h in dict.fromkeys([hour, h12]):
         formal.append(f"{_uhrWord(h)} uhr" + (f" {numberToGerman(minute)}" if minute else ""))
 
-    return informal + formal
+    # Midnight and noon have their own words
+    special: list[str] = []
+    if (hour, minute) == (0, 0):
+        special = ["mitternacht"]
+    elif (hour, minute) == (12, 0):
+        special = ["mittag", "zwölf uhr mittags"]
+
+    return informal + formal + special
 
 
 def randomTime() -> tuple[int, int]:

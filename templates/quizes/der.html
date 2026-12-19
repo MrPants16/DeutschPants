@@ -19,12 +19,12 @@
 
                 <div class="articles" id="articles">
                     {% for article in ["der", "die", "das"] %}
-                        <button class="article-btn" data-article="{{ article }}" onclick="guessArticle(this)">{{ article|capitalize }}</button>
+                        <button class="article-btn" data-article="{{ article }}" data-action="guessArticle">{{ article|capitalize }}</button>
                     {% endfor %}
                 </div>
 
                 <div class="feedback" id="feedback" hidden>
-                    <button class="next-btn" onclick="loadNextCard()">Next</button>
+                    <button class="next-btn" data-action="loadNextCard">Next</button>
                     <p class="feedback-text" id="feedback-text"></p>
                     <p class="feedback-english" id="feedback-english"></p>
                 </div>

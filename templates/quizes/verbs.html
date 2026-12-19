@@ -19,7 +19,7 @@
                 <p class="card-front" id="card-front">{{ word.infinitive }}</p>
                 <p class="verb-person" id="card-person">{{ word.person }}</p>
 
-                <form class="verb-form" id="verb-form" onsubmit="checkVerb(event)">
+                <form class="verb-form" id="verb-form" data-submit="checkVerb">
                     <input class="verb-input" id="verb-input" type="text" autocomplete="off"
                            autocapitalize="off" spellcheck="false" placeholder="Type the Verb..." autofocus>
                     <button class="check-btn" id="check-btn" type="submit">Check</button>
@@ -27,7 +27,7 @@
                 {{ umlaut_buttons("verb-input") }}
 
                 <div class="feedback" id="feedback" hidden>
-                    <button class="next-btn" id="next-btn" onclick="loadNextCard()">Next</button>
+                    <button class="next-btn" id="next-btn" data-action="loadNextCard">Next</button>
                     <p class="feedback-text" id="feedback-text"></p>
                     <p class="feedback-english" id="feedback-english"></p>
                 </div>

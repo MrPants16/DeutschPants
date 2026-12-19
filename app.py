@@ -76,11 +76,13 @@ if TRUSTED_PROXIES > 0:
                             x_host=TRUSTED_PROXIES)
 
 # Content-Security-Policy: only this site's own files may load, nothing can be framed,
-# and forms can only post here. 'unsafe-inline' is still needed for scripts because the
-# templates use onclick="..." handlers (and numbers.html has an inline <script>).
+# and forms can only post here. Scripts must be .js files from this site: inline scripts
+# and onclick="..." are blocked, so even if someone managed to slip HTML into a page, it
+# couldn't run JavaScript. (Buttons use data-action="..." instead, see base.js.)
+# Inline styles (style="...") are still allowed; they can't run code.
 CONTENT_SECURITY_POLICY: str = "; ".join([
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'",
+    "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
     "connect-src 'self'",
@@ -1387,7 +1389,9 @@ def check_number():
     answer = (data.get("answer") or "").strip()
     try:
         if data.get("kind") == "number":
-            accepted = sorted(german.numberAnswers(int(data["value"])), key=len, reverse=True)
+            value = int(data["value"])
+            standard = german.numberToGerman(value)  # shown as the answer, the rest as "also right"
+            accepted = [standard] + sorted(german.numberAnswers(value) - {standard}, key=len, reverse=True)
         elif data.get("kind") == "time":
             hour, minute = int(data["hour"]), int(data["minute"])
             if not (0 <= hour < 24 and minute % 5 == 0 and 0 <= minute < 60):

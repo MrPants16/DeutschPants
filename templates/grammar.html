@@ -20,7 +20,7 @@
          {% if profile_levels is not none %}data-profile-levels="{{ profile_levels|join(',') }}"{% endif %}>
         {% for level in levels %}
             <button type="button" class="level-tag level-{{ level|lower }} active" data-level="{{ level }}"
-                    onclick="toggleGrammarLevel(this)">{{ level }}</button>
+                    data-action="toggleGrammarLevel">{{ level }}</button>
         {% endfor %}
     </div>
 

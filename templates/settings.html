@@ -124,7 +124,7 @@
             <h3>Konto löschen <span class="en">(Delete account)</span></h3>
             <p>Deletes your account and all your progress, answers and settings for good. This can't be undone.</p>
             <form method="post" action="{{ url_for('accounts.delete_account') }}"
-                  onsubmit="return confirm('Delete your account and all its data for good?');">
+                  data-confirm="Delete your account and all its data for good?">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="text" name="username" value="{{ current_user.username }}" autocomplete="username" hidden>
                 <label><span class="label-text">Passwort <span class="en">(Password, to confirm)</span></span>

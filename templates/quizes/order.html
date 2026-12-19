@@ -27,12 +27,12 @@
                 </div>
 
                 <div class="order-actions" id="order-actions">
-                    <button type="button" class="order-reset-btn" onclick="resetTiles()">Reset</button>
-                    <button type="button" class="order-check-btn" id="check-btn" onclick="checkOrder()">Check</button>
+                    <button type="button" class="order-reset-btn" data-action="resetTiles">Reset</button>
+                    <button type="button" class="order-check-btn" id="check-btn" data-action="checkOrder">Check</button>
                 </div>
 
                 <div class="feedback" id="feedback" hidden>
-                    <button class="next-btn" id="next-btn" onclick="loadNextCard()">Next</button>
+                    <button class="next-btn" id="next-btn" data-action="loadNextCard">Next</button>
                     <p class="feedback-text" id="feedback-text"></p>
                     <p class="feedback-english" id="feedback-german"></p>
                 </div>

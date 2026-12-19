@@ -18,9 +18,9 @@
         {# The sentence to read aloud. Kept out of sight; listen.js reads it. #}
         <span id="listen-text" hidden>{{ word.german }}</span>
         <div class="listen-buttons">
-            <button type="button" class="listen-btn" onclick="speak(1)">&#9654; Abspielen</button>
-            <button type="button" class="listen-btn" onclick="speak(0.6)">&#128034; Langsam</button>
-            <button type="button" class="listen-btn skip-btn" id="skip-btn" onclick="skipListen()"
+            <button type="button" class="listen-btn" data-action="speak" data-arg="1">&#9654; Abspielen</button>
+            <button type="button" class="listen-btn" data-action="speak" data-arg="0.6">&#128034; Langsam</button>
+            <button type="button" class="listen-btn skip-btn" id="skip-btn" data-action="skipListen"
                     title="Can't listen right now? Skip without changing confidence">Überspringen &#8618;</button>
         </div>
         <p class="listen-warning" id="listen-warning" hidden></p>

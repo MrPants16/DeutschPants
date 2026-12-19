@@ -3,6 +3,9 @@
 
 let score = { right: 0, total: 0 };
 
+// The first card comes in the page (data-card on #card); the next ones from /api/numbers/next
+window.numberCard = JSON.parse(document.getElementById("card").dataset.card);
+
 function showScore() {
     document.getElementById("number-score").textContent = `${score.right} / ${score.total}`;
 }

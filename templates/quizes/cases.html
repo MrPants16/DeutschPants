@@ -22,12 +22,12 @@
 
                 <div class="case-choices" id="case-choices">
                     {% for choice in choices %}
-                        <button class="case-btn" data-article="{{ choice }}" onclick="guessCase(this)">{{ choice }}</button>
+                        <button class="case-btn" data-article="{{ choice }}" data-action="guessCase">{{ choice }}</button>
                     {% endfor %}
                 </div>
 
                 <div class="feedback" id="feedback" hidden>
-                    <button class="next-btn" id="next-btn" onclick="loadNextCard()">Next</button>
+                    <button class="next-btn" id="next-btn" data-action="loadNextCard">Next</button>
                     <p class="feedback-text" id="feedback-text"></p>
                     <p class="feedback-english" id="feedback-sentence"></p>
                     <p class="feedback-english" id="feedback-note"></p>

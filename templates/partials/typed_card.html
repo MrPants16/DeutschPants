@@ -24,7 +24,7 @@
 
             {% if caller %}{{ caller() }}{% endif %}
 
-            <form class="translate-form" id="translate-form" onsubmit="checkTranslation(event)">
+            <form class="translate-form" id="translate-form" data-submit="checkTranslation">
                 <input class="translate-input" id="translate-input" type="text" autocomplete="off"
                        spellcheck="false" lang="de" placeholder="{{ placeholder }}" autofocus>
                 {{ umlaut_buttons("translate-input") }}
@@ -32,7 +32,7 @@
             </form>
 
             <div class="feedback" id="feedback" hidden>
-                <button class="next-btn" id="next-btn" onclick="loadNextCard()">Next</button>
+                <button class="next-btn" id="next-btn" data-action="loadNextCard">Next</button>
                 <p class="feedback-text" id="feedback-text"></p>
                 <p class="feedback-english" id="feedback-german"></p>
                 <p class="feedback-english" id="feedback-meaning"></p>

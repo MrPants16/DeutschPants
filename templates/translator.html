@@ -21,7 +21,7 @@
         {# Direction: German -> English or English -> German. The swap button flips it. #}
         <div class="translator-direction">
             <span class="lang" id="from-lang">Deutsch</span>
-            <button type="button" class="swap-btn" id="swap-btn" onclick="swapDirection()"
+            <button type="button" class="swap-btn" id="swap-btn" data-action="swapDirection"
                     title="Swap languages" aria-label="Swap languages">&#8644;</button>
             <span class="lang" id="to-lang">English</span>
         </div>
@@ -34,7 +34,7 @@
                 <div class="pane-footer">
                     <span class="char-count" id="char-count">0 / {{ max_chars }}</span>
                     {{ umlaut_buttons("translator-input") }}
-                    <button type="button" class="clear-btn" onclick="clearTranslator()">Clear</button>
+                    <button type="button" class="clear-btn" data-action="clearTranslator">Clear</button>
                 </div>
             </div>
 
@@ -43,12 +43,12 @@
                           readonly placeholder="Translation"></textarea>
                 <div class="pane-footer">
                     <span class="translator-status" id="translator-status"></span>
-                    <button type="button" class="clear-btn" id="copy-btn" onclick="copyTranslation()">Copy</button>
+                    <button type="button" class="clear-btn" id="copy-btn" data-action="copyTranslation">Copy</button>
                 </div>
             </div>
         </div>
 
-        <button type="button" class="translate-btn" id="translate-btn" onclick="translateText()"
+        <button type="button" class="translate-btn" id="translate-btn" data-action="translateText"
                 {{ "disabled" if not current_user }}>Übersetzen</button>
         <p class="translator-hint">Tip: <kbd>Ctrl</kbd> + <kbd>Enter</kbd> translates too.</p>
     </div>
