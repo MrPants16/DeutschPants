@@ -4,7 +4,9 @@ from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 
-from flask import Flask, Response, g, jsonify, redirect, render_template, request, session, url_for
+from flask import (Flask, Response, g, has_request_context, jsonify, redirect, render_template, request,
+                   session, url_for)
+from flask.sessions import SecureCookieSessionInterface
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from db import execute, init_db, initApp, query, query_one
@@ -16,19 +18,49 @@ init_db()
 import accounts  # noqa: E402  (needs the tables from init_db)
 from accounts import currentUserId  # noqa: E402
 
+# The login cookie's Secure flag ("only send over https"), from SESSION_COOKIE_SECURE in .env:
+#   unset / "auto" -> Secure when the visit came over https, not over plain http. You stay
+#                     logged in either way (e.g. http://192.168.x.x at home), and on the
+#                     https site the cookie is never sent unencrypted. Behind a reverse proxy
+#                     that does the https, set TRUSTED_PROXIES too, or every visit looks like http.
+#   "1"            -> always Secure: logging in over plain http doesn't work at all
+#                     (except http://localhost, which browsers treat as secure).
+#   "0"            -> never Secure.
+SECURE_COOKIE_MODE: str = {"1": "always", "0": "never"}.get(os.getenv("SESSION_COOKIE_SECURE", "auto"), "auto")
+
+
+class LoginCookieInterface(SecureCookieSessionInterface):
+    """Flask's normal signed-cookie sessions, with the Secure flag decided per request."""
+
+    def get_cookie_secure(self, app: Flask) -> bool:
+        if SECURE_COOKIE_MODE == "auto":
+            return has_request_context() and request.is_secure
+        return SECURE_COOKIE_MODE == "always"
+
+
 app = Flask(__name__)
+app.session_interface = LoginCookieInterface()
 app.config.update(
     SECRET_KEY=os.getenv("SECRET_KEY"),
+    # Own cookie name: cookies are shared by every site on the same host (whatever the port),
+    # so another Flask app on the same server would overwrite the default "session" cookie
+    # and log you out.
+    SESSION_COOKIE_NAME="deutschpants_login",
     SESSION_COOKIE_HTTPONLY=True,      # page scripts can't read the login cookie
     SESSION_COOKIE_SAMESITE="Lax",     # other sites can't send it along with their requests
-    # The login cookie is only ever sent over https (on by default). To test over plain http
-    # from another device (e.g. http://192.168.x.x:5000), set SESSION_COOKIE_SECURE=0 in .env.
-    # http://localhost works either way: browsers treat it as secure.
-    SESSION_COOKIE_SECURE=os.getenv("SESSION_COOKIE_SECURE", "1") != "0",
-    PERMANENT_SESSION_LIFETIME=timedelta(days=30),  # how long you stay logged in
+    # Stay logged in for 30 days after your LAST visit: every visit renews the cookie
+    # (SESSION_REFRESH_EACH_REQUEST, Flask's default), so as long as you come back within
+    # 30 days you're never logged out.
+    PERMANENT_SESSION_LIFETIME=timedelta(days=30),
+    SESSION_REFRESH_EACH_REQUEST=True,
     MAX_CONTENT_LENGTH=64 * 1024,      # no request here needs more than this
 )
-if len(app.config["SECRET_KEY"] or "") < 32:
+# The login cookie is signed with SECRET_KEY. Without one, nobody can log in; if it changes
+# (e.g. a new random one at every start), everyone is logged out. Keep one fixed value in .env.
+if not app.config["SECRET_KEY"]:
+    raise RuntimeError("SECRET_KEY is missing from .env. Make one with: "
+                       "python -c \"import secrets; print(secrets.token_urlsafe(48))\"")
+if len(app.config["SECRET_KEY"]) < 32:
     app.logger.warning("SECRET_KEY is short: use 32+ random characters, e.g. python -c \"import secrets; print(secrets.token_urlsafe(48))\"")
 app.register_blueprint(accounts.bp)
 initApp(app)  # one database connection per request (db.py)
@@ -71,7 +103,7 @@ def securityHeaders(response: Response) -> Response:
     headers.setdefault("X-Content-Type-Options", "nosniff")
     headers.setdefault("Referrer-Policy", "same-origin")
     headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
-    if app.config["SESSION_COOKIE_SECURE"]:  # only once the site runs on https
+    if request.is_secure and SECURE_COOKIE_MODE != "never":  # browsers only accept it over https anyway
         headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     if g.get("user") and request.endpoint != "static":
         headers["Cache-Control"] = "no-store"
