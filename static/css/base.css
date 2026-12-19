@@ -221,6 +221,19 @@ footer {
 }
 
 .flash-good { background: var(--green); color: var(--white); }
+
+/* 404 page */
+.not-found {
+    max-width: 560px;
+    margin: 2rem auto;
+    text-align: center;
+    color: var(--text-soft);
+}
+
+.not-found .en {
+    color: var(--text-muted);
+    font-weight: normal;
+}
 .flash-bad { background: var(--red); color: var(--white); }
 
 /* "Log in to save your progress" box on pages that need an account */

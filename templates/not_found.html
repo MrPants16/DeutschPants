@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}Nicht gefunden | DeutschPants{% endblock %}
+
+{% block main %}
+    <div class="not-found">
+        <h2 class="page-title">Seite nicht gefunden <span class="en">(Page not found)</span></h2>
+        <p>Diese Seite gibt es nicht. <span class="en">(This page doesn't exist.)</span></p>
+        <p><a href="{{ url_for('index') }}">Zur Startseite</a> · <a href="{{ url_for('daily') }}">Heute lernen</a></p>
+    </div>
+{% endblock %}

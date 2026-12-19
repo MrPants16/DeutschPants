@@ -40,14 +40,24 @@ async function checkTranslation(event) {
     }
 
     checkBtn.textContent = "Check";
+    const nextBtn = document.getElementById("next-btn");
     if (!ok) {
-        // Let them try again: nothing was marked right or wrong
-        alert(result.error);
+        // Couldn't check it (e.g. DeepL is down or today's limit is used up). Nothing was
+        // marked right or wrong: show why on the card, let them try again, or skip the card
+        // (in Heute lernen that goes on to the next card instead of getting stuck here).
+        const text = document.getElementById("feedback-text");
+        text.textContent = result.error || "Your answer couldn't be checked.";
+        text.className = "feedback-text";
+        document.getElementById("feedback-german").textContent = "";
+        document.getElementById("feedback-meaning").hidden = true;
+        nextBtn.textContent = "Skip";
+        document.getElementById("feedback").hidden = false;
         input.disabled = false;
         checkBtn.disabled = false;
         input.focus();
         return;
     }
+    nextBtn.textContent = "Next";
 
     input.classList.add(result.correct ? "right" : "wrong");
 
@@ -76,6 +86,7 @@ window.onNewCard = (word) => {
     input.classList.remove("right", "wrong");
     document.getElementById("check-btn").disabled = false;
     document.getElementById("feedback").hidden = true;
+    document.getElementById("next-btn").textContent = "Next";
     input.focus();
     if (window.afterNewCard) window.afterNewCard(word);
 };

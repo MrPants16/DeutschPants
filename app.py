@@ -108,6 +108,37 @@ def securityHeaders(response: Response) -> Response:
     if g.get("user") and request.endpoint != "static":
         headers["Cache-Control"] = "no-store"
     return response
+
+
+@app.route("/favicon.ico")
+def favicon() -> Response:
+    """Some browsers ask for /favicon.ico whatever the page says: send them the SVG icon."""
+    return redirect(url_for("static", filename="favicon.svg"), code=301)  # type: ignore
+
+
+# Errors: the quiz scripts read JSON, so /api/ errors are JSON with a readable message
+# (an HTML error page would just make the script fail silently). Pages get a normal page.
+API_ERROR_MESSAGES: dict[int, str] = {
+    404: "Not found.",
+    405: "That isn't allowed here.",
+    413: "That's too much text.",
+    500: "Something went wrong on the server. Please try again.",
+}
+
+
+@app.errorhandler(404)
+@app.errorhandler(405)
+@app.errorhandler(413)
+@app.errorhandler(500)
+def errorPage(error: Exception) -> tuple[Response | str, int]:
+    code: int = getattr(error, "code", 500) or 500
+    if request.path.startswith("/api/"):
+        return jsonify({"error": API_ERROR_MESSAGES.get(code, "Something went wrong.")}), code
+    if code == 404:
+        return render_template("not_found.html"), 404
+    # Anything else: a plain page that doesn't need the database (which may be what failed)
+    return (f"<!DOCTYPE html><title>DeutschPants</title><p>{API_ERROR_MESSAGES.get(code, 'Something went wrong.')}"
+            f" <a href=\"/\">Startseite</a></p>"), code
 client = deepl.DeepLClient(os.getenv("DEEPL_KEY")) # type: ignore
 
 
@@ -1279,10 +1310,12 @@ WHICH_CASE_WRONG_RATING = 2
 
 
 def seedCaseSentences():
-    """Fill case_sentences with the starter sentences from german.py if it's empty.
+    """Add the starter sentences from german.py (the A1 ones and the first Genitiv ones)
+    if there are no A1 sentences yet. (Checking for an empty table didn't work on a new
+    database: the migrations add A2-B2 sentences first, so the starters never came.)
     INSERT IGNORE + the UNIQUE sentence column mean two workers starting at once
     can't add them twice."""
-    if query_one("SELECT COUNT(*) AS n FROM case_sentences")["n"] == 0:
+    if query_one("SELECT COUNT(*) AS n FROM case_sentences WHERE level = 'A1'")["n"] == 0:
         for sentence, english, case, reason in german.CASE_SENTENCE_SEED:
             level = "A2" if case == "Genitiv" else "A1"
             execute(

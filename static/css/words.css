@@ -223,3 +223,14 @@
 .confidence-fill.low { background: var(--red); }
 .confidence-fill.mid { background: var(--gold); }
 .confidence-fill.high { background: var(--green); }
+
+/* Phones: a table with many quiz columns is wider than the screen. Let the table scroll
+   sideways on its own instead of making the whole page wider (which zooms the page out).
+   display: block keeps the table where it is in the page, so words.js still finds it. */
+@media (max-width: 700px) {
+    .words-table {
+        display: block;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+}
