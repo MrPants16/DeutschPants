@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "partials/grammar_sheet.html" import grammar_sheet with context %}
+{% from "partials/grammar_sheet.html" import grammarSheet with context %}
 
 {% block title %}Sentences | DeutschPants{% endblock %}
 
@@ -13,7 +13,7 @@
 
     <div class="cards">
         {% if word %}
-            <div class="card" id="card" data-id="{{ word.id }}" data-next-url="{{ url_for('next_word') }}">
+            <div class="card" id="card" data-id="{{ word.id }}" data-next-url="{{ url_for('nextWord') }}">
                 <p class="card-front" id="card-front">{{ word.german }}</p>
                 <p class="card-back" id="card-back" hidden>{{ word.english }}</p>
                 <button class="show-btn" id="show-btn" data-action="showAnswer">Show</button>
@@ -29,7 +29,7 @@
         {% endif %}
     </div>
 
-    {{ grammar_sheet(["word_order", "du_sie", "kein_nicht", "weil_denn", "konjunktiv1", "participles", "connectors", "relative_clauses", "konjunktiv2"], level=word.level if word else none) }}
+    {{ grammarSheet(["word_order", "du_sie", "kein_nicht", "weil_denn", "konjunktiv1", "participles", "connectors", "relative_clauses", "konjunktiv2"], level=word.level if word else none) }}
 {% endblock %}
 
 {% block js %}

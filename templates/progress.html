@@ -9,8 +9,8 @@
 {% block main %}
     <h2 class="page-title">Fortschritt</h2>
 
-    {% if not current_user %}
-        {% set prompt_text = "Your progress (streak, answers per day, accuracy and weakest cards) is saved per account." %}
+    {% if not currentUser %}
+        {% set promptText = "Your progress (streak, answers per day, accuracy and weakest cards) is saved per account." %}
         {% include "partials/login_prompt.html" %}
     {% else %}
 
@@ -23,9 +23,9 @@
             <span class="stat-value">{{ stats.today }} / {{ stats.goal }}</span>
             <span class="stat-label">answers today</span>
         </div>
-        <a class="stat-card link" href="{{ url_for('daily_start', mode='mistakes') }}">
+        <a class="stat-card link" href="{{ url_for('dailyStart', mode='mistakes') }}">
             <span class="stat-value">{{ mistakes }}</span>
-            <span class="stat-label">mistakes to review (last {{ mistakes_days }} days)</span>
+            <span class="stat-label">mistakes to review (last {{ mistakesDays }} days)</span>
         </a>
     </div>
 
@@ -36,7 +36,7 @@
             {% for d in days %}
                 <div class="day" title="{{ d.date.strftime('%a %d %b') }}: {{ d.right }} right of {{ d.total }}{{ (' (' ~ (d.right / d.total * 100)|round|int ~ '%)') if d.total }}">
                     <span class="day-count">{{ d.total or "" }}</span>
-                    <span class="day-bar" style="height: {{ (d.total / max_day * 100)|round|int }}%">
+                    <span class="day-bar" style="height: {{ (d.total / maxDay * 100)|round|int }}%">
                         <span class="day-right" style="height: {{ ((d.right / d.total * 100) if d.total else 0)|round|int }}%"></span>
                     </span>
                     <span class="day-label">{{ d.date.strftime('%d') }}</span>
@@ -49,11 +49,11 @@
 
     <section class="panel">
         <h3>Accuracy per quiz (last 30 days)</h3>
-        {% if quiz_rows %}
+        {% if quizRows %}
             <table class="stat-table">
                 <thead><tr><th>Quiz</th><th>Answers</th><th>Right</th><th></th></tr></thead>
                 <tbody>
-                    {% for q in quiz_rows %}
+                    {% for q in quizRows %}
                         {% set pct = (q.right / q.total * 100)|round|int %}
                         <tr>
                             <td><a href="{{ url_for(q.endpoint) }}">{{ q.title }}</a></td>

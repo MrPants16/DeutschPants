@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% from "partials/grammar_sheet.html" import grammar_sheet with context %}
-{% from "partials/typed_card.html" import typed_card %}
+{% from "partials/grammar_sheet.html" import grammarSheet with context %}
+{% from "partials/typed_card.html" import typedCard %}
 
 {% block title %}Plural | DeutschPants{% endblock %}
 
@@ -13,7 +13,7 @@
 {% block main %}
     <h2 class="page-title">Plural</h2>
 
-    {{ typed_card(word, url_for('next_plural'), url_for('check_plural'), front_field="prompt",
+    {{ typedCard(word, url_for('nextPlural'), url_for('checkPlural'), frontField="prompt",
                   placeholder="die ...", empty="No nouns with plurals yet.") }}
 
     <section class="cheat-sheet">
@@ -38,7 +38,7 @@
 
     {% include "partials/umlauts.html" %}
 
-    {{ grammar_sheet(["viel_viele", "adjective_endings", "kein_nicht"], level=word.level if word else none) }}
+    {{ grammarSheet(["viel_viele", "adjective_endings", "kein_nicht"], level=word.level if word else none) }}
 {% endblock %}
 
 {% block js %}

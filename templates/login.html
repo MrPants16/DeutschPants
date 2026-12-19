@@ -13,7 +13,7 @@
         {% if error %}<p class="auth-error" role="alert">{{ error }}</p>{% endif %}
 
         <form method="post" class="auth-form">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="csrf_token" value="{{ csrfToken() }}">
 
             <label for="username">Benutzername <span class="en">(Username)</span></label>
             <input id="username" name="username" type="text" value="{{ username }}" required maxlength="30"

@@ -1,11 +1,11 @@
 {#
   ä ö ü ß buttons that type into a text box. The ⇧ button switches to Ä Ö Ü.
   Usage:
-    {% from "partials/umlaut_buttons.html" import umlaut_buttons %}
-    {{ umlaut_buttons("translate-input") }}      <- the id of the input/textarea
+    {% from "partials/umlaut_buttons.html" import umlautButtons %}
+    {{ umlautButtons("translate-input") }}      <- the id of the input/textarea
   The typing is done by js/base.js; styles are in css/base.css.
 #}
-{% macro umlaut_buttons(target) %}
+{% macro umlautButtons(target) %}
 <div class="umlaut-buttons" data-target="{{ target }}">
     {% for letter in ["ä", "ö", "ü", "ß"] %}
         <button type="button" class="umlaut-btn" data-letter="{{ letter }}" tabindex="-1">{{ letter }}</button>

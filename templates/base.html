@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}DeutschPants{% endblock %}</title>
     {# base.js sends this with every POST; the server rejects POSTs without it #}
-    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="csrf-token" content="{{ csrfToken() }}">
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
     {% block css %}{% endblock %}
 </head>
 {# data-daily: this page is part of a Heute lernen session, so "Next" continues the session #}
-<body data-daily="{{ '1' if daily_banner }}">
+<body data-daily="{{ '1' if dailyBanner }}">
     <header>
         <h1>DeutschPants</h1>
         <nav>
@@ -21,17 +21,17 @@
                 ("progress", "Fortschritt"),
                 ("grammar", "Grammatik"),
                 ("translator", "Übersetzer"),
-                ("all_words", "Alle Wörter"),
+                ("allWords", "Alle Wörter"),
                 ("settings", "Einstellungen"),
             ] %}
                 <a href="{{ url_for(endpoint) }}" class="{{ 'active' if request.endpoint == endpoint }}">{{ label }}</a>
             {% endfor %}
         </nav>
         <div class="account-bar">
-            {% if current_user %}
-                <span class="account-name">{{ current_user.username }}</span>
+            {% if currentUser %}
+                <span class="account-name">{{ currentUser.username }}</span>
                 <form method="post" action="{{ url_for('accounts.logout') }}" class="inline-form">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrfToken() }}">
                     <button type="submit" class="link-btn">Abmelden</button>
                 </form>
             {% else %}
@@ -46,13 +46,13 @@
        else by overriding this block and including partials/flashes.html there. #}
     {% block flashes %}{% include "partials/flashes.html" %}{% endblock %}
 
-    {% if daily_banner %}
+    {% if dailyBanner %}
         <div class="daily-banner">
-            <span>Heute lernen: card <b>{{ daily_banner.position }}</b> / {{ daily_banner.total }}</span>
+            <span>Heute lernen: card <b>{{ dailyBanner.position }}</b> / {{ dailyBanner.total }}</span>
             <span class="daily-banner-bar">
-                <span style="width: {{ (daily_banner.position / daily_banner.total * 100)|round|int }}%"></span>
+                <span style="width: {{ (dailyBanner.position / dailyBanner.total * 100)|round|int }}%"></span>
             </span>
-            <a href="{{ url_for('daily_stop') }}">Stop</a>
+            <a href="{{ url_for('dailyStop') }}">Stop</a>
         </div>
     {% endif %}
 

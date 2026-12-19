@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "partials/grammar_sheet.html" import grammar_sheet with context %}
+{% from "partials/grammar_sheet.html" import grammarSheet with context %}
 
 {% block title %}Der Die Das | DeutschPants{% endblock %}
 
@@ -14,7 +14,7 @@
 
     <div class="cards">
         {% if word %}
-            <div class="card" id="card" data-id="{{ word.id }}" data-next-url="{{ url_for('next_der') }}">
+            <div class="card" id="card" data-id="{{ word.id }}" data-next-url="{{ url_for('nextDer') }}">
                 <p class="card-front" id="card-front">{{ word.word }}</p>
 
                 <div class="articles" id="articles">
@@ -93,7 +93,7 @@
         </div>
     </section>
 
-    {{ grammar_sheet(["adjective_endings", "kein_nicht"], level=word.level if word else none) }}
+    {{ grammarSheet(["adjective_endings", "kein_nicht"], level=word.level if word else none) }}
 {% endblock %}
 
 {% block js %}

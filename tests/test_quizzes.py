@@ -4,7 +4,7 @@ from types import ModuleType
 import pytest
 from flask.testing import FlaskClient
 
-from conftest import FakeDeepl, postJson
+from conftest import FakeDeepl, jsonOf, postJson, userRow
 
 
 @pytest.fixture
@@ -12,10 +12,11 @@ def hungrySentence(appModule: ModuleType) -> dict:
     """A sentence card the fake DeepL knows: "I am hungry." = "Ich habe Hunger."."""
     import db
 
-    row = db.query_one("SELECT id, english, german FROM words WHERE english = 'I am hungry.'")
+    row = db.queryOne("SELECT id, english, german FROM words WHERE english = 'I am hungry.'")
     if row is None:
         db.execute("INSERT INTO words (english, german) VALUES ('I am hungry.', 'Ich habe Hunger.')")
-        row = db.query_one("SELECT id, english, german FROM words WHERE english = 'I am hungry.'")
+        row = db.queryOne("SELECT id, english, german FROM words WHERE english = 'I am hungry.'")
+    assert row is not None
     return row
 
 
@@ -38,15 +39,15 @@ def testNextCard(client: FlaskClient, quiz: str) -> None:
 
 
 def testDerGuessChangesConfidence(loggedIn: FlaskClient) -> None:
-    card = loggedIn.get("/api/der/next").json
-    result = postJson(loggedIn, "/api/der/guess", {"id": card["id"], "guess": "der"}).json
+    card = jsonOf(loggedIn.get("/api/der/next"))
+    result = jsonOf(postJson(loggedIn, "/api/der/guess", {"id": card["id"], "guess": "der"}))
     assert result["confidence"] != card["confidence"]
     assert result["correct"] == (result["article"] == "der")
 
 
 def testGuestAnswersAreNotSaved(client: FlaskClient) -> None:
-    card = client.get("/api/der/next").json
-    result = postJson(client, "/api/der/guess", {"id": card["id"], "guess": "die"}).json
+    card = jsonOf(client.get("/api/der/next"))
+    result = jsonOf(postJson(client, "/api/der/guess", {"id": card["id"], "guess": "die"}))
     assert result["confidence"] == 0.5
 
 
@@ -112,7 +113,7 @@ def testTranslatorWorksLoggedIn(loggedIn: FlaskClient, fakeDeepl: FakeDeepl) -> 
 def testDailyDeeplLimit(loggedIn: FlaskClient, username: str, fakeDeepl: FakeDeepl, appModule: ModuleType) -> None:
     import db
 
-    userId = db.query_one("SELECT id FROM users WHERE username = %s", (username,))["id"]
+    userId = userRow(username)["id"]
     db.execute("INSERT INTO deepl_usage (user_id, ip_hash, chars, used_at) VALUES (%s, %s, %s, UTC_TIMESTAMP())",
                (userId, "0" * 64, appModule.DEEPL_CHARS_PER_DAY))
     response = postJson(loggedIn, "/api/translator", {"text": "Hallo Welt", "direction": "de-en"})

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% from "partials/grammar_sheet.html" import grammar_sheet with context %}
-{% from "partials/umlaut_buttons.html" import umlaut_buttons %}
+{% from "partials/grammar_sheet.html" import grammarSheet with context %}
+{% from "partials/umlaut_buttons.html" import umlautButtons %}
 
 {% block title %}Verb Endings | DeutschPants{% endblock %}
 
@@ -15,7 +15,7 @@
 
     <div class="cards">
         {% if word %}
-            <div class="card" id="card" data-id="{{ word.id }}" data-person="{{ word.person }}" data-next-url="{{ url_for('next_verb') }}">
+            <div class="card" id="card" data-id="{{ word.id }}" data-person="{{ word.person }}" data-next-url="{{ url_for('nextVerb') }}">
                 <p class="card-front" id="card-front">{{ word.infinitive }}</p>
                 <p class="verb-person" id="card-person">{{ word.person }}</p>
 
@@ -24,7 +24,7 @@
                            autocapitalize="off" spellcheck="false" placeholder="Type the Verb..." autofocus>
                     <button class="check-btn" id="check-btn" type="submit">Check</button>
                 </form>
-                {{ umlaut_buttons("verb-input") }}
+                {{ umlautButtons("verb-input") }}
 
                 <div class="feedback" id="feedback" hidden>
                     <button class="next-btn" id="next-btn" data-action="loadNextCard">Next</button>
@@ -90,7 +90,7 @@
         </div>
     </section>
 
-    {{ grammar_sheet(["haben_sein", "modal_verbs", "separable_verbs", "reflexive_verbs", "futur1", "plusquamperfekt"], level=word.level if word else none) }}
+    {{ grammarSheet(["haben_sein", "modal_verbs", "separable_verbs", "reflexive_verbs", "futur1", "plusquamperfekt"], level=word.level if word else none) }}
 {% endblock %}
 
 {% block js %}

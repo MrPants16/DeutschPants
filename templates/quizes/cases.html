@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "partials/grammar_sheet.html" import grammar_sheet with context %}
+{% from "partials/grammar_sheet.html" import grammarSheet with context %}
 
 {% block title %}Fälle | DeutschPants{% endblock %}
 
@@ -15,7 +15,7 @@
     <div class="cards">
         {% if word %}
             <div class="card" id="card" data-id="{{ word.id }}" data-case="{{ word.case }}"
-                 data-next-url="{{ url_for('next_case') }}">
+                 data-next-url="{{ url_for('nextCase') }}">
                 <p class="case-label" id="case-label">{{ word.case }}</p>
                 <p class="card-front case-front" id="card-front">{{ word.sentence }}</p>
                 <p class="case-english" id="case-english">{{ word.sentence_en }}</p>
@@ -54,7 +54,7 @@
                             "Akkusativ": "the direct object; after für, durch, ohne, gegen, um",
                             "Dativ": "the indirect object; after mit, bei, von, zu, aus, nach, seit",
                         } %}
-                        {% for case, articles in case_articles.items() %}
+                        {% for case, articles in caseArticles.items() %}
                             <tr>
                                 <td class="hl">{{ case }}</td>
                                 <td>{{ uses[case] }}</td>
@@ -70,7 +70,7 @@
         </div>
     </section>
 
-    {{ grammar_sheet(["prep_cases", "im_ins", "nach_zu", "adjective_endings", "n_declension", "genitive_prepositions"], level=word.level if word else none) }}
+    {{ grammarSheet(["prep_cases", "im_ins", "nach_zu", "adjective_endings", "n_declension", "genitive_prepositions"], level=word.level if word else none) }}
 {% endblock %}
 
 {% block js %}

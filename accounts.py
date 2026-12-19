@@ -23,13 +23,16 @@ import re
 import secrets
 from datetime import datetime, timedelta, timezone
 from functools import wraps
+from typing import Any, Callable, ParamSpec
 
 import pymysql
 from flask import (Blueprint, Response, abort, current_app, flash, g, jsonify, redirect,
                    render_template, request, session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from db import execute, query, query_one
+from flask.typing import ResponseReturnValue
+
+from db import Row, execute, query, queryCount, queryOne
 
 bp = Blueprint("accounts", __name__)
 
@@ -71,9 +74,13 @@ def currentUserId() -> int | None:
     return user["id"] if user else None
 
 
-def loginRequired(view):
+ViewArgs = ParamSpec("ViewArgs")
+
+
+def loginRequired(view: Callable[ViewArgs, ResponseReturnValue]) -> Callable[ViewArgs, ResponseReturnValue]:
+    """Send guests to the login page instead of running the view."""
     @wraps(view)
-    def wrapped(*args, **kwargs):
+    def wrapped(*args: ViewArgs.args, **kwargs: ViewArgs.kwargs) -> ResponseReturnValue:
         if not g.get("user"):
             return redirect(url_for("accounts.login"))
         return view(*args, **kwargs)
@@ -95,21 +102,21 @@ def csrfToken() -> str:
     fetch() calls as an X-CSRF-Token header (added by base.js)."""
     if "csrf" not in session:
         session["csrf"] = secrets.token_urlsafe(32)
-    return session["csrf"]
+    return str(session["csrf"])
 
 
 @bp.before_app_request
-def loadUser():
+def loadUser() -> None:
     """Put the logged-in user in g.user (None for guests). A session from before a
     password change (old session_version) or of a deleted user is thrown away."""
     g.user = None
     if request.endpoint == "static":
         return
-    user_id = session.get("user_id")
-    if user_id is None:
+    userId = session.get("user_id")
+    if userId is None:
         return
-    row = query_one("SELECT id, username, email, created_at, session_version FROM users WHERE id = %s",
-                    (user_id,))
+    row = queryOne("SELECT id, username, email, created_at, session_version FROM users WHERE id = %s",
+                    (userId,))
     if row is None or row["session_version"] != session.get("sv"):
         session.clear()
         return
@@ -117,24 +124,33 @@ def loadUser():
 
 
 @bp.before_app_request
-def checkCsrf():
+def checkCsrf() -> ResponseReturnValue | None:
     """Reject any POST that doesn't carry this session's CSRF token."""
     if request.method in ("GET", "HEAD", "OPTIONS"):
-        return
+        return None
     sent = request.headers.get("X-CSRF-Token") or request.form.get("csrf_token") or ""
     expected = session.get("csrf") or ""
     if not sent or not expected or not hmac.compare_digest(sent, expected):
         if request.path.startswith("/api/") or request.is_json:
             return jsonify({"error": "Your session expired. Reload the page and try again."}), 400
         abort(400, "Your session expired. Go back, reload the page and try again.")
+    return None
 
 
 @bp.app_context_processor
-def accountContext():
-    return {"current_user": g.get("user"), "csrf_token": csrfToken}
+def accountContext() -> dict[str, Any]:
+    return {"currentUser": g.get("user"), "csrfToken": csrfToken}
 
 
-def startSession(user: dict):
+def userForSession(userId: int) -> Row:
+    """The columns startSession needs, for a user that exists."""
+    user = queryOne("SELECT id, username, session_version FROM users WHERE id = %s", (userId,))
+    if user is None:
+        raise LookupError(f"no user with id {userId}")
+    return user
+
+
+def startSession(user: Row) -> None:
     """Log a user in. The old session is wiped first (no session fixation),
     and a new CSRF token is made."""
     session.clear()
@@ -152,32 +168,32 @@ def ipHash() -> str:
     return hmac.new(key, (request.remote_addr or "").encode(), hashlib.sha256).hexdigest()
 
 
-def recordAttempt(kind: str, username: str | None = None):
+def recordAttempt(kind: str, username: str | None = None) -> None:
     execute(
         "INSERT INTO login_attempts (kind, username, ip_hash, attempted_at) VALUES (%s, %s, %s, %s)",
         (kind, (username or None) and username[:30].encode("ascii", "ignore").decode(), ipHash(), utcNow()),
     )
 
 
-def countAttempts(kind: str, window: timedelta, username: str | None = None, by_ip: bool = False) -> int:
+def countAttempts(kind: str, window: timedelta, username: str | None = None, byIp: bool = False) -> int:
     sql = "SELECT COUNT(*) AS n FROM login_attempts WHERE kind = %s AND attempted_at >= %s"
-    params = [kind, utcNow() - window]
+    params: list[Any] = [kind, utcNow() - window]
     if username is not None:
         sql += " AND username = %s"
         params.append(username[:30].encode("ascii", "ignore").decode())
-    if by_ip:
+    if byIp:
         sql += " AND ip_hash = %s"
         params.append(ipHash())
-    return query_one(sql, tuple(params))["n"]
+    return queryCount(sql, tuple(params))
 
 
-def purgeOldAttempts():
+def purgeOldAttempts() -> None:
     execute("DELETE FROM login_attempts WHERE attempted_at < %s", (utcNow() - ATTEMPTS_KEPT,))
 
 
 def loginBlocked(username: str) -> bool:
     return (countAttempts("login", LOGIN_WINDOW, username=username) >= LOGIN_FAILS_PER_USERNAME
-            or countAttempts("login", LOGIN_WINDOW, by_ip=True) >= LOGIN_FAILS_PER_IP)
+            or countAttempts("login", LOGIN_WINDOW, byIp=True) >= LOGIN_FAILS_PER_IP)
 
 
 # ===================== Validation =====================
@@ -215,35 +231,36 @@ def passwordProblem(username: str, password: str, repeat: str) -> str | None:
     return None
 
 
-def checkPassword(user_row: dict | None, password: str) -> bool:
+def checkPassword(userRow: Row | None, password: str) -> bool:
     """True if the password is right. Takes the same time whether or not the user exists."""
     if len(password) > PASSWORD_MAX:
         password = password[:PASSWORD_MAX]
-    ok = check_password_hash(user_row["password_hash"] if user_row else DUMMY_HASH, password)
-    return bool(user_row) and ok
+    ok = check_password_hash(userRow["password_hash"] if userRow else DUMMY_HASH, password)
+    return bool(userRow) and ok
 
 
 # ===================== Pages =====================
 
 @bp.route("/register", methods=["GET", "POST"])
-def register():
+def register() -> ResponseReturnValue:
     if g.user:
         return redirect(url_for("index"))
-    error, username, email = None, "", ""
+    error: str | None = None
+    username, email = "", ""
     if request.method == "POST":
         username = normalizeUsername(request.form.get("username", ""))
         email = (request.form.get("email", "") or "").strip()
         password = request.form.get("password", "")
         repeat = request.form.get("password2", "")
         purgeOldAttempts()
-        if countAttempts("register", SIGNUP_WINDOW, by_ip=True) >= SIGNUPS_PER_IP:
+        if countAttempts("register", SIGNUP_WINDOW, byIp=True) >= SIGNUPS_PER_IP:
             error = "Too many new accounts from your network. Please try again in an hour."
         else:
             error = (usernameProblem(username) or emailProblem(email)
                      or passwordProblem(username, password, repeat))
         if error is None:
             try:
-                new_id, _ = execute(
+                newId, _ = execute(
                     "INSERT INTO users (username, email, password_hash, created_at) VALUES (%s, %s, %s, %s)",
                     (username, email or None, generate_password_hash(password), utcNow()),
                 )
@@ -251,20 +268,19 @@ def register():
                 error = "That username is taken. Please pick another one."
             else:
                 recordAttempt("register")
-                user = query_one("SELECT id, username, session_version FROM users WHERE id = %s",
-                                 (new_id,))
-                startSession(user)
+                startSession(userForSession(newId))
                 flash("Willkommen! Your account is ready.", "good")
                 return redirect(url_for("index"))
     return render_template("register.html", error=error, username=username, email=email,
-                           email_max=EMAIL_MAX, password_min=PASSWORD_MIN, password_max=PASSWORD_MAX), (400 if error else 200)
+                           emailMax=EMAIL_MAX, passwordMin=PASSWORD_MIN, passwordMax=PASSWORD_MAX), (400 if error else 200)
 
 
 @bp.route("/login", methods=["GET", "POST"])
-def login():
+def login() -> ResponseReturnValue:
     if g.user:
         return redirect(url_for("index"))
-    error, username = None, ""
+    error: str | None = None
+    username = ""
     if request.method == "POST":
         username = normalizeUsername(request.form.get("username", ""))
         password = request.form.get("password", "")
@@ -272,11 +288,11 @@ def login():
         if loginBlocked(username):
             error = "Too many failed attempts. Please wait 15 minutes and try again."
         else:
-            row = None
+            row: Row | None = None
             if USERNAME_PATTERN.fullmatch(username):
-                row = query_one("SELECT id, username, password_hash, session_version "
+                row = queryOne("SELECT id, username, password_hash, session_version "
                                 "FROM users WHERE username = %s", (username,))
-            if checkPassword(row, password):
+            if checkPassword(row, password) and row is not None:  # checked first: same time either way
                 execute("DELETE FROM login_attempts WHERE kind = 'login' AND username = %s", (username,))
                 startSession(row)
                 return redirect(url_for("index"))
@@ -286,7 +302,7 @@ def login():
 
 
 @bp.route("/logout", methods=["POST"])
-def logout():
+def logout() -> ResponseReturnValue:
     session.clear()
     return redirect(url_for("index"))
 
@@ -299,7 +315,7 @@ def verifyCurrentPassword(password: str) -> bool:
     if loginBlocked(username):
         flash("Too many wrong passwords. Please wait 15 minutes and try again.", "bad")
         return False
-    row = query_one("SELECT password_hash FROM users WHERE id = %s", (g.user["id"],))
+    row = queryOne("SELECT password_hash FROM users WHERE id = %s", (g.user["id"],))
     if not checkPassword(row, password):
         recordAttempt("login", username)
         flash("Your current password is wrong.", "bad")
@@ -309,7 +325,7 @@ def verifyCurrentPassword(password: str) -> bool:
 
 @bp.route("/account/password", methods=["POST"])
 @loginRequired
-def change_password():
+def changePassword() -> ResponseReturnValue:
     if verifyCurrentPassword(request.form.get("current", "")):
         new, repeat = request.form.get("password", ""), request.form.get("password2", "")
         problem = passwordProblem(g.user["username"], new, repeat)
@@ -320,28 +336,25 @@ def change_password():
         else:
             execute("UPDATE users SET password_hash = %s, session_version = session_version + 1 WHERE id = %s",
                     (generate_password_hash(new), g.user["id"]))
-            user = query_one("SELECT id, username, session_version FROM users WHERE id = %s",
-                             (g.user["id"],))
-            startSession(user)  # this device stays logged in, every other one is logged out
+            startSession(userForSession(g.user["id"]))  # this device stays logged in, every other one is logged out
             flash("Password changed. You've been logged out on every other device.", "good")
     return redirect(url_for("settings") + "#konto")
 
 
 @bp.route("/account/logout-everywhere", methods=["POST"])
 @loginRequired
-def logout_everywhere():
+def logoutEverywhere() -> ResponseReturnValue:
     """Log out every other device (e.g. a lost phone, a shared computer), keeping this one.
     Login cookies carry the session_version, so +1 makes every older cookie worthless."""
     execute("UPDATE users SET session_version = session_version + 1 WHERE id = %s", (g.user["id"],))
-    user = query_one("SELECT id, username, session_version FROM users WHERE id = %s", (g.user["id"],))
-    startSession(user)
+    startSession(userForSession(g.user["id"]))
     flash("You've been logged out on every other device.", "good")
     return redirect(url_for("settings") + "#konto")
 
 
 @bp.route("/account/email", methods=["POST"])
 @loginRequired
-def change_email():
+def changeEmail() -> ResponseReturnValue:
     """Add, change or remove (empty field) your email. Needs your password, because a
     password reset by email would one day let whoever has the email into the account."""
     if verifyCurrentPassword(request.form.get("current", "")):
@@ -359,11 +372,11 @@ def change_email():
 
 @bp.route("/account/export")
 @loginRequired
-def export_data():
+def exportData() -> ResponseReturnValue:
     """Everything stored about you, as a JSON download."""
-    uid = g.user["id"]
-    user = query_one("SELECT username, email, created_at FROM users WHERE id = %s", (uid,))
-    data = {
+    uid: int = g.user["id"]
+    user: Row = g.user  # loadUser selected username, email and created_at
+    data: dict[str, Any] = {
         "account": {"username": user["username"], "email": user["email"],
                     "created_at_utc": str(user["created_at"])},
         "settings": {r["name"]: r["value"] for r in
@@ -385,7 +398,7 @@ def export_data():
 
 @bp.route("/account/delete", methods=["POST"])
 @loginRequired
-def delete_account():
+def deleteAccount() -> ResponseReturnValue:
     """Delete the account and everything linked to it (progress, answers, settings)."""
     if not verifyCurrentPassword(request.form.get("current", "")):
         return redirect(url_for("settings") + "#konto")

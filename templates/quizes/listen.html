@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% from "partials/grammar_sheet.html" import grammar_sheet with context %}
-{% from "partials/typed_card.html" import typed_card %}
+{% from "partials/grammar_sheet.html" import grammarSheet with context %}
+{% from "partials/typed_card.html" import typedCard %}
 
 {% block title %}Hören | DeutschPants{% endblock %}
 
@@ -13,7 +13,7 @@
 {% block main %}
     <h2 class="page-title">Hören</h2>
 
-    {% call typed_card(word, url_for('next_listen'), url_for('check_listen'), front_field="prompt",
+    {% call typedCard(word, url_for('nextListen'), url_for('checkListen'), frontField="prompt",
                        placeholder="Was hörst du?", empty="No sentences yet.") %}
         {# The sentence to read aloud. Kept out of sight; listen.js reads it. #}
         <span id="listen-text" hidden>{{ word.german }}</span>
@@ -29,7 +29,7 @@
     {% include "partials/sounds.html" %}
     {% include "partials/umlauts.html" %}
 
-    {{ grammar_sheet(["word_order", "separable_verbs", "perfekt_haben_sein", "passive"], level=word.level if word else none) }}
+    {{ grammarSheet(["word_order", "separable_verbs", "perfekt_haben_sein", "passive"], level=word.level if word else none) }}
 {% endblock %}
 
 {% block js %}

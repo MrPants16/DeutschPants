@@ -2,8 +2,8 @@
   Grammar cheat sheet: some rules from partials/grammar/, each folding open/closed.
   Use on any page, e.g. under a quiz:
 
-    {% from "partials/grammar_sheet.html" import grammar_sheet with context %}
-    {{ grammar_sheet(["word_order", "weil_denn"], level=word.level if word else none) }}
+    {% from "partials/grammar_sheet.html" import grammarSheet with context %}
+    {{ grammarSheet(["word_order", "weil_denn"], level=word.level if word else none) }}
 
   level = the level of the card on screen: rules at that level and below are shown, and
   the ones at exactly that level open first (sheetRules in app.py). When a new card loads,
@@ -13,10 +13,10 @@
   Needs css/cards.css and css/grammar.css on the page. Titles and levels come
   from GRAMMAR_RULES in app.py. Every rule is listed on the Grammatik page.
 #}
-{% macro grammar_sheet(slugs, title="Spickzettel: Grammatik", level=none) %}
-{% set rules = sheet_rules(slugs, level) %}
-<section class="cheat-sheet grammar-sheet" data-levels="{{ all_levels|join(',') }}"
-         data-user-levels="{{ user_levels()|join(',') }}" data-current="{{ level }}"
+{% macro grammarSheet(slugs, title="Spickzettel: Grammatik", level=none) %}
+{% set rules = sheetRules(slugs, level) %}
+<section class="cheat-sheet grammar-sheet" data-levels="{{ allLevels|join(',') }}"
+         data-user-levels="{{ userLevels()|join(',') }}" data-current="{{ level }}"
          {{ "hidden" if not rules|selectattr("shown")|list }}>
     <h3 class="cheat-title">{{ title }}
         <span class="sheet-level level-tag level-{{ (level or '')|lower }}" title="Rules up to this card's level" {{ "hidden" if not level }}>{{ "bis " ~ level if level }}</span>

@@ -7,24 +7,24 @@
 {% endblock %}
 
 {% block main %}
-    <h2 class="welcome">Willkommen{{ ", " ~ current_user.username if current_user }}!</h2>
-    {% if not current_user %}
+    <h2 class="welcome">Willkommen{{ ", " ~ currentUser.username if currentUser }}!</h2>
+    {% if not currentUser %}
         {% include "partials/login_prompt.html" %}
     {% endif %}
 
     {# One card per quiz: (route name, title, description) #}
     {% set quizzes = [
-        ("quiz_sentences", "Sätze", "Read the German, then check the English and rate yourself 1-5."),
-        ("quiz_der", "Genus", "Pick the right article for each noun."),
-        ("quiz_verbs", "Verben", "Type the present tense form for each person."),
-        ("quiz_translate", "Übersetzen", "Read the English sentence, then write it in German."),
-        ("quiz_nouns", "Vokabeln", "Read the English noun, then write it in German."),
-        ("quiz_order", "Satzbau", "Put the shuffled German words in the right order."),
-        ("quiz_listen", "Hören", "Listen to a German sentence and type what you hear."),
-        ("quiz_plural", "Plural", "Write the plural of each noun."),
-        ("quiz_cases", "Fälle", "Pick the right article for Nominativ, Akkusativ or Dativ."),
-        ("quiz_numbers", "Zahlen & Uhrzeit", "Write numbers and clock times in German."),
-        ("quiz_which_case", "Welcher Fall?", "Spot whether the highlighted part is Nominativ, Akkusativ, Dativ or Genitiv."),
+        ("quizSentences", "Sätze", "Read the German, then check the English and rate yourself 1-5."),
+        ("quizDer", "Genus", "Pick the right article for each noun."),
+        ("quizVerbs", "Verben", "Type the present tense form for each person."),
+        ("quizTranslate", "Übersetzen", "Read the English sentence, then write it in German."),
+        ("quizNouns", "Vokabeln", "Read the English noun, then write it in German."),
+        ("quizOrder", "Satzbau", "Put the shuffled German words in the right order."),
+        ("quizListen", "Hören", "Listen to a German sentence and type what you hear."),
+        ("quizPlural", "Plural", "Write the plural of each noun."),
+        ("quizCases", "Fälle", "Pick the right article for Nominativ, Akkusativ or Dativ."),
+        ("quizNumbers", "Zahlen & Uhrzeit", "Write numbers and clock times in German."),
+        ("quizWhichCase", "Welcher Fall?", "Spot whether the highlighted part is Nominativ, Akkusativ, Dativ or Genitiv."),
     ] %}
 
     <div class="quiz-list">

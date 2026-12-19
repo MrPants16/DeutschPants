@@ -8,21 +8,27 @@ Connection settings come from environment variables (.env):
   DB_DATABASE  default german
 """
 import os
+from typing import Any
 
 import pymysql
 import pymysql.connections
 import pymysql.cursors
 from flask import Flask, g, has_app_context
 
+# One row from a SELECT: column name -> value (str, int, float, datetime, None, ...)
+Row = dict[str, Any]
+# Values for the %s placeholders
+Params = tuple[Any, ...]
 
-def get_conn() -> pymysql.connections.Connection:
+
+def getConn() -> pymysql.connections.Connection:
     """Open a new MySQL connection. Rows come back as dicts, and every
     statement is committed straight away (autocommit)."""
     return pymysql.connect(
         host=os.getenv("DB_HOST", "192.168.1.154"),
         port=int(os.getenv("DB_PORT", "3406")),
         user=os.getenv("DB_USER", "root"),
-        password=os.getenv("DB_PASS"),
+        password=os.getenv("DB_PASS", ""),
         database=os.getenv("DB_DATABASE", "german"),
         charset="utf8mb4",  # full Unicode, so ä ö ü ß are stored correctly
         cursorclass=pymysql.cursors.DictCursor,
@@ -38,10 +44,10 @@ def get_conn() -> pymysql.connections.Connection:
 def requestConnection() -> tuple[pymysql.connections.Connection, bool]:
     """(connection, shared). Shared ones belong to the current request: don't close them."""
     if not has_app_context():
-        return get_conn(), False
+        return getConn(), False
     conn = g.get("dbConn")
     if conn is None or not conn.open:
-        conn = g.dbConn = get_conn()
+        conn = g.dbConn = getConn()
     return conn, True
 
 
@@ -64,7 +70,7 @@ def initApp(app: Flask) -> None:
     app.teardown_appcontext(closeRequestConnection)
 
 
-def run(sql: str, params: tuple, fetch: bool) -> tuple[list[dict], int, int]:
+def run(sql: str, params: Params, fetch: bool) -> tuple[list[Row], int, int]:
     """Run one statement: (rows if fetch, last insert id, rows affected)."""
     conn, shared = requestConnection()
     try:
@@ -72,7 +78,7 @@ def run(sql: str, params: tuple, fetch: bool) -> tuple[list[dict], int, int]:
             # "or None": with no params, PyMySQL leaves the SQL alone, so a literal
             # % (e.g. LIKE 'abc%') works; with params, write it as %%
             cur.execute(sql, params or None)
-            rows: list[dict] = list(cur.fetchall()) if fetch else []
+            rows: list[Row] = list(cur.fetchall()) if fetch else []  # type: ignore[arg-type]  # DictCursor
             return rows, cur.lastrowid, cur.rowcount
     except pymysql.err.OperationalError:
         # Lost connection, server restarted, ...: the next query opens a fresh one
@@ -84,26 +90,32 @@ def run(sql: str, params: tuple, fetch: bool) -> tuple[list[dict], int, int]:
             conn.close()
 
 
-def query(sql: str, params: tuple = ()) -> list[dict]:
+def query(sql: str, params: Params = ()) -> list[Row]:
     """Run a SELECT and return every row as a dict."""
     return run(sql, params, fetch=True)[0]
 
 
-def query_one(sql: str, params: tuple = ()) -> dict | None:
+def queryOne(sql: str, params: Params = ()) -> Row | None:
     """Run a SELECT and return the first row as a dict, or None."""
     rows = query(sql, params)
     return rows[0] if rows else None
 
 
-def execute(sql: str, params: tuple = ()) -> tuple[int, int]:
+def queryCount(sql: str, params: Params = ()) -> int:
+    """Run a SELECT COUNT(*) AS n ... (or any query with one row and an n column) and return n."""
+    row = queryOne(sql, params)
+    return int(row["n"]) if row and row["n"] is not None else 0
+
+
+def execute(sql: str, params: Params = ()) -> tuple[int, int]:
     """Run an INSERT/UPDATE/DELETE. Returns (last insert id, rows affected)."""
     _, lastId, affected = run(sql, params, fetch=False)
     return lastId, affected
 
 
-def init_db() -> None:
+def initDb() -> None:
     """Create the tables (words, der, verbs, case_sentences, app_state) if they don't exist yet."""
-    conn = get_conn()
+    conn = getConn()
     try:
         with conn.cursor() as cur:
             # Sentences

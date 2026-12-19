@@ -9,8 +9,8 @@
 {% block main %}
     <h2 class="page-title">Heute lernen</h2>
 
-    {% if not current_user %}
-        {% set prompt_text = "You can do a session as a guest, but your answers, goal and streak aren't saved." %}
+    {% if not currentUser %}
+        {% set promptText = "You can do a session as a guest, but your answers, goal and streak aren't saved." %}
         {% include "partials/login_prompt.html" %}
     {% endif %}
 
@@ -29,26 +29,26 @@
     {% if done %}
         <p class="notice good">Session finished. Gut gemacht!</p>
     {% elif empty == "mistakes" %}
-        <p class="notice">No mistakes from the last {{ mistakes_days }} days to review.</p>
+        <p class="notice">No mistakes from the last {{ mistakesDays }} days to review.</p>
     {% elif empty %}
         <p class="notice">No cards to study. Check the levels on the Einstellungen page.</p>
     {% endif %}
 
     <div class="action-list">
         {% if active and active["items"] %}
-            <a class="action-card main" href="{{ url_for('daily_next') }}">
+            <a class="action-card main" href="{{ url_for('dailyNext') }}">
                 <span class="action-title">Continue session</span>
                 <span class="action-desc">{{ active.total - active["items"]|length }} of {{ active.total }} done</span>
             </a>
         {% endif %}
-        <a class="action-card {{ 'main' if not (active and active['items']) }}" href="{{ url_for('daily_start', mode='mix') }}">
+        <a class="action-card {{ 'main' if not (active and active['items']) }}" href="{{ url_for('dailyStart', mode='mix') }}">
             <span class="action-title">Start a session</span>
-            <span class="action-desc">{{ session_size }} cards mixed from every quiz, weak ones more often</span>
+            <span class="action-desc">{{ sessionSize }} cards mixed from every quiz, weak ones more often</span>
         </a>
-        <a class="action-card" href="{{ url_for('daily_start', mode='mistakes') }}">
+        <a class="action-card" href="{{ url_for('dailyStart', mode='mistakes') }}">
             <span class="action-title">Fehler wiederholen</span>
             <span class="action-desc">
-                {% if mistakes %}{{ mistakes }} card{{ "s" if mistakes != 1 }} you got wrong in the last {{ mistakes_days }} days
+                {% if mistakes %}{{ mistakes }} card{{ "s" if mistakes != 1 }} you got wrong in the last {{ mistakesDays }} days
                 {% else %}No recent mistakes{% endif %}
             </span>
         </a>

@@ -8,25 +8,25 @@
 
 {# Account messages go under the Konto heading: the forms send you back to #konto,
    so a message at the top of the page would be off-screen #}
-{% block flashes %}{% if not current_user %}{% include "partials/flashes.html" %}{% endif %}{% endblock %}
+{% block flashes %}{% if not currentUser %}{% include "partials/flashes.html" %}{% endif %}{% endblock %}
 
 {% block main %}
     <h2 class="page-title">Einstellungen</h2>
 
-    {% if not current_user %}
-        {% set prompt_text = "Settings are saved per account. As a guest you see every level with the default goal." %}
+    {% if not currentUser %}
+        {% set promptText = "Settings are saved per account. As a guest you see every level with the default goal." %}
         {% include "partials/login_prompt.html" %}
     {% else %}
     <div class="settings">
         <section class="panel setting">
             <div class="setting-text">
                 <h3>Confidence decay</h3>
-                <p>Once a day, every confidence above <b>{{ decay_threshold }}</b> drops by <b>{{ decay_amount }}</b>,
+                <p>Once a day, every confidence above <b>{{ decayThreshold }}</b> drops by <b>{{ decayAmount }}</b>,
                    so cards you know well slowly come back. (The numbers are set in app.py.)</p>
             </div>
             {# A switch: a styled checkbox #}
             <label class="switch" title="Turn the daily decay on or off">
-                <input type="checkbox" id="decay-switch" {{ "checked" if decay_enabled }}>
+                <input type="checkbox" id="decay-switch" {{ "checked" if decayEnabled }}>
                 <span class="slider"></span>
             </label>
         </section>
@@ -39,7 +39,7 @@
             <div class="level-picks">
                 {% for level in levels %}
                     <label class="level-pick">
-                        <input type="checkbox" class="level-box" value="{{ level }}" {{ "checked" if level in active_levels }}>
+                        <input type="checkbox" class="level-box" value="{{ level }}" {{ "checked" if level in activeLevels }}>
                         <span>{{ level }}</span>
                     </label>
                 {% endfor %}
@@ -51,7 +51,7 @@
                 <h3>Daily goal</h3>
                 <p>How many answers a day count as "done" for your streak.</p>
             </div>
-            <input type="number" id="goal-input" class="goal-input" min="1" max="500" value="{{ daily_goal }}">
+            <input type="number" id="goal-input" class="goal-input" min="1" max="500" value="{{ dailyGoal }}">
         </section>
 
         <p class="save-status" id="save-status"></p>
@@ -65,22 +65,22 @@
         <section class="panel account-form">
             <h3>Benutzername <span class="en">(Username)</span></h3>
             <p class="account-facts">
-                <b>{{ current_user.username }}</b>
-                <span>Mitglied seit <span class="en">(member since)</span> {{ current_user.created_at.strftime("%d.%m.%Y") }}</span>
+                <b>{{ currentUser.username }}</b>
+                <span>Mitglied seit <span class="en">(member since)</span> {{ currentUser.created_at.strftime("%d.%m.%Y") }}</span>
             </p>
         </section>
 
         <section class="panel account-form">
             <h3>E-Mail <span class="en">(Email, optional)</span></h3>
             <p>
-                {% if current_user.email %}Your email: <b>{{ current_user.email }}</b>.{% else %}You haven't added an email.{% endif %}
+                {% if currentUser.email %}Your email: <b>{{ currentUser.email }}</b>.{% else %}You haven't added an email.{% endif %}
                 You always log in with your username. Leave the field empty to remove your email.
             </p>
-            <form method="post" action="{{ url_for('accounts.change_email') }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="text" name="username" value="{{ current_user.username }}" autocomplete="username" hidden>
+            <form method="post" action="{{ url_for('accounts.changeEmail') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrfToken() }}">
+                <input type="text" name="username" value="{{ currentUser.username }}" autocomplete="username" hidden>
                 <label><span class="label-text">E-Mail <span class="en">(Email)</span></span>
-                    <input type="email" name="email" value="{{ current_user.email or '' }}" maxlength="254"
+                    <input type="email" name="email" value="{{ currentUser.email or '' }}" maxlength="254"
                            autocomplete="email" autocapitalize="none" spellcheck="false"></label>
                 <label><span class="label-text">Aktuelles Passwort <span class="en">(Current password)</span></span>
                     <input type="password" name="current" required maxlength="128" autocomplete="current-password"></label>
@@ -91,9 +91,9 @@
         <section class="panel account-form">
             <h3>Passwort ändern <span class="en">(Change password)</span></h3>
             <p>Changing it logs you out on every other device.</p>
-            <form method="post" action="{{ url_for('accounts.change_password') }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="text" name="username" value="{{ current_user.username }}" autocomplete="username" hidden>
+            <form method="post" action="{{ url_for('accounts.changePassword') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrfToken() }}">
+                <input type="text" name="username" value="{{ currentUser.username }}" autocomplete="username" hidden>
                 <label><span class="label-text">Aktuelles Passwort <span class="en">(Current password)</span></span>
                     <input type="password" name="current" required maxlength="128" autocomplete="current-password"></label>
                 <label><span class="label-text">Neues Passwort <span class="en">(New password, 10+ characters)</span></span>
@@ -108,8 +108,8 @@
             <h3>Überall abmelden <span class="en">(Log out everywhere)</span></h3>
             <p>Logs you out on every other phone, tablet and computer, but not here. Use it if you lost a device
                or logged in on a computer that isn't yours.</p>
-            <form method="post" action="{{ url_for('accounts.logout_everywhere') }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <form method="post" action="{{ url_for('accounts.logoutEverywhere') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrfToken() }}">
                 <button type="submit" class="account-btn">Überall abmelden <span class="en">(Log out everywhere)</span></button>
             </form>
         </section>
@@ -117,16 +117,16 @@
         <section class="panel account-form">
             <h3>Meine Daten <span class="en">(My data)</span></h3>
             <p>Download everything stored about you: your account, settings, confidences and answers (JSON file).</p>
-            <a class="account-btn" href="{{ url_for('accounts.export_data') }}">Herunterladen <span class="en">(Download)</span></a>
+            <a class="account-btn" href="{{ url_for('accounts.exportData') }}">Herunterladen <span class="en">(Download)</span></a>
         </section>
 
         <section class="panel account-form danger">
             <h3>Konto löschen <span class="en">(Delete account)</span></h3>
             <p>Deletes your account and all your progress, answers and settings for good. This can't be undone.</p>
-            <form method="post" action="{{ url_for('accounts.delete_account') }}"
+            <form method="post" action="{{ url_for('accounts.deleteAccount') }}"
                   data-confirm="Delete your account and all its data for good?">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="text" name="username" value="{{ current_user.username }}" autocomplete="username" hidden>
+                <input type="hidden" name="csrf_token" value="{{ csrfToken() }}">
+                <input type="text" name="username" value="{{ currentUser.username }}" autocomplete="username" hidden>
                 <label><span class="label-text">Passwort <span class="en">(Password, to confirm)</span></span>
                     <input type="password" name="current" required maxlength="128" autocomplete="current-password"></label>
                 <button type="submit" class="account-btn danger-btn">Konto löschen <span class="en">(Delete account)</span></button>
@@ -137,5 +137,5 @@
 {% endblock %}
 
 {% block js %}
-    {% if current_user %}<script src="{{ url_for('static', filename='js/settings.js') }}"></script>{% endif %}
+    {% if currentUser %}<script src="{{ url_for('static', filename='js/settings.js') }}"></script>{% endif %}
 {% endblock %}

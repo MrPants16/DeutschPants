@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "partials/grammar_sheet.html" import grammar_sheet with context %}
+{% from "partials/grammar_sheet.html" import grammarSheet with context %}
 
 {% block title %}Welcher Fall? | DeutschPants{% endblock %}
 
@@ -14,7 +14,7 @@
 
     <div class="cards">
         {% if word %}
-            <div class="card" id="card" data-id="{{ word.id }}" data-next-url="{{ url_for('next_which_case') }}">
+            <div class="card" id="card" data-id="{{ word.id }}" data-next-url="{{ url_for('nextWhichCase') }}">
                 <p class="case-label">Which case is the highlighted part?</p>
                 {# The sentence, with the phrase to identify highlighted #}
                 <p class="card-front case-front" id="card-front">{{ word.before }}<mark class="case-phrase">{{ word.phrase }}</mark>{{ word.after }}</p>
@@ -68,7 +68,7 @@
         </div>
     </section>
 
-    {{ grammar_sheet(["prep_cases", "im_ins", "nach_zu", "verbs_prepositions", "n_declension", "relative_clauses", "genitive_prepositions"], level=word.level if word else none) }}
+    {{ grammarSheet(["prep_cases", "im_ins", "nach_zu", "verbs_prepositions", "n_declension", "relative_clauses", "genitive_prepositions"], level=word.level if word else none) }}
 {% endblock %}
 
 {% block js %}

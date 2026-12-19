@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "partials/umlaut_buttons.html" import umlaut_buttons %}
+{% from "partials/umlaut_buttons.html" import umlautButtons %}
 
 {% block title %}Zahlen & Uhrzeit | DeutschPants{% endblock %}
 
@@ -20,7 +20,7 @@
             <form class="translate-form" id="translate-form" data-submit="checkNumber">
                 <input class="translate-input" id="translate-input" type="text" autocomplete="off"
                        spellcheck="false" lang="de" placeholder="Auf Deutsch..." autofocus>
-                {{ umlaut_buttons("translate-input") }}
+                {{ umlautButtons("translate-input") }}
                 <button class="translate-check-btn" id="check-btn" type="submit">Check</button>
             </form>
 

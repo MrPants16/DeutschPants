@@ -6,7 +6,7 @@ import pytest
 from flask.testing import FlaskClient
 
 import accounts
-from conftest import TEST_PASSWORD, postForm
+from conftest import TEST_PASSWORD, jsonOf, postForm, userRow
 
 
 # ----- Rules that need no database -----
@@ -54,7 +54,7 @@ def testSignUpWithEmail(client: FlaskClient, username: str) -> None:
 
     postForm(client, "/register", {"username": username, "email": " max@web.de ",
                                    "password": TEST_PASSWORD, "password2": TEST_PASSWORD})
-    assert db.query_one("SELECT email FROM users WHERE username = %s", (username,))["email"] == "max@web.de"
+    assert userRow(username)["email"] == "max@web.de"
 
 
 def testSignUpWithBadEmailIsRefused(client: FlaskClient, username: str) -> None:
@@ -63,7 +63,7 @@ def testSignUpWithBadEmailIsRefused(client: FlaskClient, username: str) -> None:
     response = postForm(client, "/register", {"username": username, "email": "nope",
                                               "password": TEST_PASSWORD, "password2": TEST_PASSWORD})
     assert response.status_code == 400
-    assert db.query_one("SELECT id FROM users WHERE username = %s", (username,)) is None
+    assert db.queryOne("SELECT id FROM users WHERE username = %s", (username,)) is None
 
 
 def testLogInWithUsername(loggedIn: FlaskClient, username: str, client: FlaskClient, appModule: ModuleType) -> None:
@@ -109,7 +109,7 @@ def flashMessage(response: object) -> str:
 def testChangeEmail(loggedIn: FlaskClient, username: str) -> None:
     import db
 
-    stored = lambda: db.query_one("SELECT email FROM users WHERE username = %s", (username,))["email"]
+    stored = lambda: userRow(username)["email"]
     postForm(loggedIn, "/account/email", {"email": "neu@gmx.de", "current": TEST_PASSWORD})
     assert stored() == "neu@gmx.de"
     postForm(loggedIn, "/account/email", {"email": "hacker@evil.com", "current": "wrong password!!"})
@@ -156,16 +156,16 @@ def testLogoutEverywhere(loggedIn: FlaskClient, username: str, appModule: Module
 def testExportData(loggedIn: FlaskClient, username: str) -> None:
     response = loggedIn.get("/account/export")
     assert response.headers["Cache-Control"] == "no-store"
-    assert response.json["account"]["username"] == username
+    assert jsonOf(response)["account"]["username"] == username
 
 
 def testDeleteAccount(loggedIn: FlaskClient, username: str) -> None:
     import db
 
     postForm(loggedIn, "/account/delete", {"current": "wrong password!!"})
-    assert db.query_one("SELECT id FROM users WHERE username = %s", (username,)) is not None
+    assert db.queryOne("SELECT id FROM users WHERE username = %s", (username,)) is not None
     postForm(loggedIn, "/account/delete", {"current": TEST_PASSWORD})
-    assert db.query_one("SELECT id FROM users WHERE username = %s", (username,)) is None
+    assert db.queryOne("SELECT id FROM users WHERE username = %s", (username,)) is None
 
 
 def testKontoNeedsLogin(client: FlaskClient) -> None:

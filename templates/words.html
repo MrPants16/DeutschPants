@@ -10,7 +10,7 @@
     {# One confidence cell: a bar + the number, or a dash if you've never answered that card #}
     {% macro score(value) %}
         {% if value is none %}
-            <td class="score unseen" title="Not practised yet (counts as {{ default_confidence }})">–</td>
+            <td class="score unseen" title="Not practised yet (counts as {{ defaultConfidence }})">–</td>
         {% else %}
             {% set band = "low" if value < 0.4 else ("high" if value >= 0.75 else "mid") %}
             <td class="score">
@@ -22,18 +22,18 @@
 
     <h2 class="page-title">Alle Wörter</h2>
 
-    {% if current_user %}
+    {% if currentUser %}
         <p class="page-intro">
             Your confidence for every card in each quiz. <b>–</b> means you haven't practised it yet.
             The level buttons start with the levels picked in <a href="{{ url_for('settings') }}">Einstellungen</a>.
         </p>
     {% else %}
-        {% set prompt_text = "Every card on the site. Your confidence for each one is shown here once you have an account." %}
+        {% set promptText = "Every card on the site. Your confidence for each one is shown here once you have an account." %}
         {% include "partials/login_prompt.html" %}
     {% endif %}
 
     {# Level filter: which levels' cards are listed (words.js) #}
-    <div class="level-filter" id="level-filter" data-active="{{ active_levels|join(',') }}">
+    <div class="level-filter" id="level-filter" data-active="{{ activeLevels|join(',') }}">
         {% for level in levels %}
             <button type="button" class="level-tag level-{{ level|lower }}" data-level="{{ level }}">{{ level }}</button>
         {% endfor %}
@@ -56,7 +56,7 @@
                     {% else %}
                         <th>Sentence</th><th>English</th><th>Case</th>
                     {% endif %}
-                    {% if current_user %}
+                    {% if currentUser %}
                         {% for quiz in t.quizzes %}<th class="score-head">{{ quiz }}</th>{% endfor %}
                     {% endif %}
                 </tr>
@@ -82,7 +82,7 @@
                             <td class="soft">{{ row.english }}</td>
                             <td><span class="case-tag case-{{ row.grammatical_case|lower }}">{{ row.grammatical_case }}</span></td>
                         {% endif %}
-                        {% if current_user %}
+                        {% if currentUser %}
                             {% for value in row.scores %}{{ score(value) }}{% endfor %}
                         {% endif %}
                     </tr>

@@ -81,16 +81,16 @@ def appModule() -> Iterator[ModuleType]:
     os.environ["DEEPL_KEY"] = "fake:fx"
     for name in ("SESSION_COOKIE_SECURE", "TRUSTED_PROXIES"):
         os.environ.pop(name, None)
-    import app as appModule
+    import app as flaskApp
 
-    appModule.client = FakeDeepl()
-    yield appModule
+    setattr(flaskApp, "client", FakeDeepl())  # app.client is the DeepL client
+    yield flaskApp
 
 
 @pytest.fixture
 def fakeDeepl(appModule: ModuleType) -> FakeDeepl:
     fake = FakeDeepl()
-    appModule.client = fake
+    setattr(appModule, "client", fake)
     return fake
 
 
@@ -112,6 +112,22 @@ def setCsrf(client: FlaskClient, base: str = "http://localhost") -> str:
         return str(session["csrf"])
 
 
+def jsonOf(response: Any) -> Any:
+    """A response's JSON body (the test fails if it isn't JSON)."""
+    data = response.get_json(silent=True)
+    assert data is not None, response.get_data(as_text=True)
+    return data
+
+
+def userRow(username: str) -> Any:
+    """The users row of an account that exists."""
+    import db
+
+    row = db.queryOne("SELECT * FROM users WHERE username = %s", (username,))
+    assert row is not None, f"no account {username!r}"
+    return row
+
+
 def postForm(client: FlaskClient, url: str, data: dict[str, Any], **kwargs: Any) -> Any:
     return client.post(url, data={"csrf_token": setCsrf(client), **data}, **kwargs)
 
@@ -123,7 +139,8 @@ def postJson(client: FlaskClient, url: str, body: dict[str, Any], **kwargs: Any)
 @pytest.fixture
 def client(appModule: ModuleType) -> FlaskClient:
     """A browser that isn't logged in."""
-    return appModule.app.test_client()
+    testClient: FlaskClient = appModule.app.test_client()
+    return testClient
 
 
 @pytest.fixture

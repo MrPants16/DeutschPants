@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% from "partials/grammar_sheet.html" import grammar_sheet with context %}
-{% from "partials/typed_card.html" import typed_card %}
+{% from "partials/grammar_sheet.html" import grammarSheet with context %}
+{% from "partials/typed_card.html" import typedCard %}
 
 {% block title %}Vokabeln | DeutschPants{% endblock %}
 
@@ -13,11 +13,11 @@
 {% block main %}
     <h2 class="page-title">Vokabeln</h2>
 
-    {{ typed_card(word, url_for('next_noun'), url_for('check_noun'), empty="No nouns yet.") }}
+    {{ typedCard(word, url_for('nextNoun'), url_for('checkNoun'), empty="No nouns yet.") }}
 
     {% include "partials/umlauts.html" %}
 
-    {{ grammar_sheet(["kein_nicht", "viel_viele", "kennen_wissen"], level=word.level if word else none) }}
+    {{ grammarSheet(["kein_nicht", "viel_viele", "kennen_wissen"], level=word.level if word else none) }}
 {% endblock %}
 
 {% block js %}

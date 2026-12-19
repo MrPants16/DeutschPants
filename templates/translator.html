@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "partials/umlaut_buttons.html" import umlaut_buttons %}
+{% from "partials/umlaut_buttons.html" import umlautButtons %}
 
 {% block title %}Übersetzer | DeutschPants{% endblock %}
 
@@ -11,9 +11,9 @@
     <h2 class="page-title">Übersetzer</h2>
 
     {# Guests can't translate: DeepL costs characters, so the Übersetzer is for accounts only #}
-    {% if not current_user %}
-        {% set prompt_text = "The Übersetzer is only for accounts, so the free translations aren't used up anonymously." %}
-        {% set prompt_after = "to use it." %}
+    {% if not currentUser %}
+        {% set promptText = "The Übersetzer is only for accounts, so the free translations aren't used up anonymously." %}
+        {% set promptAfter = "to use it." %}
         {% include "partials/login_prompt.html" %}
     {% endif %}
 
@@ -29,11 +29,11 @@
         <div class="translator-panes">
             <div class="pane">
                 <textarea id="translator-input" class="translator-text" lang="de"
-                          maxlength="{{ max_chars }}" placeholder="Text auf Deutsch eingeben..."
-                          {{ "autofocus" if current_user else "disabled" }}></textarea>
+                          maxlength="{{ maxChars }}" placeholder="Text auf Deutsch eingeben..."
+                          {{ "autofocus" if currentUser else "disabled" }}></textarea>
                 <div class="pane-footer">
-                    <span class="char-count" id="char-count">0 / {{ max_chars }}</span>
-                    {{ umlaut_buttons("translator-input") }}
+                    <span class="char-count" id="char-count">0 / {{ maxChars }}</span>
+                    {{ umlautButtons("translator-input") }}
                     <button type="button" class="clear-btn" data-action="clearTranslator">Clear</button>
                 </div>
             </div>
@@ -49,7 +49,7 @@
         </div>
 
         <button type="button" class="translate-btn" id="translate-btn" data-action="translateText"
-                {{ "disabled" if not current_user }}>Übersetzen</button>
+                {{ "disabled" if not currentUser }}>Übersetzen</button>
         <p class="translator-hint">Tip: <kbd>Ctrl</kbd> + <kbd>Enter</kbd> translates too.</p>
     </div>
 {% endblock %}

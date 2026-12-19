@@ -35,7 +35,7 @@ def loginCookie(appModule: ModuleType, username: str, base: str, headers: dict[s
                           data={"csrf_token": "t", "username": username, "password": TEST_PASSWORD})
     cookies = [c for c in response.headers.getlist("Set-Cookie") if c.startswith("deutschpants_login=")]
     assert cookies, response.get_data(as_text=True)
-    return cookies[0]
+    return str(cookies[0])
 
 
 def testCookieIsSecureOnHttpsOnly(loggedIn: FlaskClient, username: str, appModule: ModuleType) -> None:

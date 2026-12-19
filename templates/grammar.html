@@ -17,7 +17,7 @@
     {# Level filter: hides rules of the levels you switch off. Logged in, it starts with the levels
        from Einstellungen; guests' choice is remembered in this browser (grammar.js) #}
     <div class="level-filter" id="level-filter"
-         {% if profile_levels is not none %}data-profile-levels="{{ profile_levels|join(',') }}"{% endif %}>
+         {% if profileLevels is not none %}data-profile-levels="{{ profileLevels|join(',') }}"{% endif %}>
         {% for level in levels %}
             <button type="button" class="level-tag level-{{ level|lower }} active" data-level="{{ level }}"
                     data-action="toggleGrammarLevel">{{ level }}</button>

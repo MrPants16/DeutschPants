@@ -1,7 +1,7 @@
 """Database changes, applied in order. Safe to run any number of times:
 every step checks whether it's already been done.
 
-They run automatically when the app starts (db.init_db() calls migrate()),
+They run automatically when the app starts (db.initDb() calls migrate()),
 or by hand on the server:
 
     docker compose exec web python migrations.py
@@ -11,7 +11,7 @@ existed (confidences, answers, settings) to your account:
 
     docker compose exec web python migrations.py claim-old-data <your username>
 """
-from db import execute, query, query_one
+from db import execute, query, queryCount, queryOne
 
 LEVELS = ("A1", "A2", "B1", "B2")  # same as LEVELS in app.py
 
@@ -52,17 +52,16 @@ A2_SENTENCES = [
 
 
 def columnExists(table: str, column: str) -> bool:
-    row = query_one(
+    return queryCount(
         "SELECT COUNT(*) AS n FROM information_schema.COLUMNS "
         "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = %s",
         (table, column),
-    )
-    return row["n"] > 0
+    ) > 0
 
 
 def columnType(table: str, column: str) -> str:
     """e.g. "enum('a1','a2','b1')" (lowercase, as MySQL reports it)."""
-    row = query_one(
+    row = queryOne(
         "SELECT COLUMN_TYPE AS t FROM information_schema.COLUMNS "
         "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = %s",
         (table, column),
@@ -70,27 +69,27 @@ def columnType(table: str, column: str) -> str:
     return row["t"].lower() if row else ""
 
 
-def addColumn(table: str, column: str, definition: str):
+def addColumn(table: str, column: str, definition: str) -> None:
     if not columnExists(table, column):
         execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
 
 def stepDone(name: str) -> bool:
-    return query_one("SELECT value FROM app_state WHERE name = %s", (f"migration:{name}",)) is not None
+    return queryOne("SELECT value FROM app_state WHERE name = %s", (f"migration:{name}",)) is not None
 
 
-def markDone(name: str):
+def markDone(name: str) -> None:
     execute("INSERT IGNORE INTO app_state (name, value) VALUES (%s, 'done')", (f"migration:{name}",))
 
 
-def migrate():
+def migrate() -> None:
     # 1. Level tags (A1 / A2 / B1) on everything you can study
-    level_type = "ENUM(" + ", ".join(f"'{lvl}'" for lvl in LEVELS) + ") NOT NULL DEFAULT 'A1'"
+    levelType = "ENUM(" + ", ".join(f"'{lvl}'" for lvl in LEVELS) + ") NOT NULL DEFAULT 'A1'"
     for table in ("words", "der", "verbs", "case_sentences"):
-        addColumn(table, "level", level_type)
+        addColumn(table, "level", levelType)
         # A level added to LEVELS later (e.g. B2): widen the column's allowed values
-        if columnType(table, "level") != level_type.split(" NOT NULL")[0].lower().replace(", ", ","):
-            execute(f"ALTER TABLE {table} MODIFY COLUMN level {level_type}")
+        if columnType(table, "level") != levelType.split(" NOT NULL")[0].lower().replace(", ", ","):
+            execute(f"ALTER TABLE {table} MODIFY COLUMN level {levelType}")
 
     # 2. A log of every answer, for the progress page, streaks and the mistakes review
     execute(
@@ -230,7 +229,7 @@ def insertCaseSentences(rows: list[tuple[str, str, str, str, str]]) -> None:
         )
 
 
-def seedContent():
+def seedContent() -> None:
     import content_seed as c
 
     have = {r["german"] for r in query("SELECT german FROM words")}
@@ -250,12 +249,11 @@ def seedContent():
 
 
 def constraintExists(table: str, name: str) -> bool:
-    row = query_one(
+    return queryCount(
         "SELECT COUNT(*) AS n FROM information_schema.TABLE_CONSTRAINTS "
         "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND CONSTRAINT_NAME = %s",
         (table, name),
-    )
-    return row["n"] > 0
+    ) > 0
 
 
 # Before accounts, every confidence lived in a column of the content tables.
@@ -274,13 +272,13 @@ LEGACY_CONFIDENCE = [
 ]
 
 
-def claimLegacyData(user_id: int) -> bool:
+def claimLegacyData(userId: int) -> bool:
     """One-off: give the pre-accounts progress (confidences, settings, answers) to this
     user. Runs at most once ever (for one account); returns True if it ran now.
     The old confidence columns are left in place as a backup."""
     # Claim the step first, so two workers can't both run it
     _, claimed = execute("INSERT IGNORE INTO app_state (name, value) VALUES ('migration:claim_legacy', %s)",
-                         (str(user_id),))
+                         (str(userId),))
     if not claimed:
         return False
     for table, column, quiz in LEGACY_CONFIDENCE:
@@ -289,12 +287,12 @@ def claimLegacyData(user_id: int) -> bool:
             execute(
                 f"INSERT IGNORE INTO user_progress (user_id, quiz, card_id, confidence) "
                 f"SELECT %s, %s, id, {column} FROM {table} WHERE {column} <> 0.5",
-                (user_id, quiz),
+                (userId, quiz),
             )
     for row in query("SELECT name, value FROM app_state WHERE name LIKE 'setting:%%'"):
         execute("INSERT IGNORE INTO user_settings (user_id, name, value) VALUES (%s, %s, %s)",
-                (user_id, row["name"].split(":", 1)[1], row["value"]))
-    execute("UPDATE answers SET user_id = %s WHERE user_id IS NULL", (user_id,))
+                (userId, row["name"].split(":", 1)[1], row["value"]))
+    execute("UPDATE answers SET user_id = %s WHERE user_id IS NULL", (userId,))
     return True
 
 
@@ -306,7 +304,7 @@ if __name__ == "__main__":
     load_dotenv()
     import db
 
-    db.init_db()  # creates the base tables, then runs migrate()
+    db.initDb()  # creates the base tables, then runs migrate()
     print("migrations applied")
     for table in ("words", "der", "verbs", "case_sentences"):
         counts = {r["level"]: r["n"] for r in query(f"SELECT level, COUNT(*) AS n FROM {table} GROUP BY level")}
@@ -314,15 +312,19 @@ if __name__ == "__main__":
 
     if len(sys.argv) == 3 and sys.argv[1] == "claim-old-data":
         username = sys.argv[2].strip().lower()
-        user = query_one("SELECT id FROM users WHERE username = %s", (username,))
+        user = queryOne("SELECT id FROM users WHERE username = %s", (username,))
         if user is None:
             sys.exit(f"no account called {username!r}: sign up on the site first")
-        done = query_one("SELECT value FROM app_state WHERE name = 'migration:claim_legacy'")
+        done = queryOne("SELECT value FROM app_state WHERE name = 'migration:claim_legacy'")
         if done:
             sys.exit(f"the old data was already moved (to account id {done['value']}); nothing changed")
         claimLegacyData(user["id"])
-        n = lambda t: query_one(f"SELECT COUNT(*) AS n FROM {t} WHERE user_id = %s", (user["id"],))["n"]
-        print(f"old data moved to {username}: {n('user_progress')} confidences, "
-              f"{n('answers')} answers, {n('user_settings')} settings")
+        userId: int = user["id"]
+
+        def countRows(table: str) -> int:
+            return queryCount(f"SELECT COUNT(*) AS n FROM {table} WHERE user_id = %s", (userId,))
+
+        print(f"old data moved to {username}: {countRows('user_progress')} confidences, "
+              f"{countRows('answers')} answers, {countRows('user_settings')} settings")
     elif len(sys.argv) > 1:
         sys.exit("usage: python migrations.py [claim-old-data <username>]")

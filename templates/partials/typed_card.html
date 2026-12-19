@@ -13,21 +13,21 @@
   Anything inside {% call %} ... {% endcall %} goes under the front text
   (e.g. the Hören play buttons).
 #}
-{% from "partials/umlaut_buttons.html" import umlaut_buttons %}
-{% macro typed_card(word, next_url, check_url, front_field="english", front_class="",
+{% from "partials/umlaut_buttons.html" import umlautButtons %}
+{% macro typedCard(word, nextUrl, checkUrl, frontField="english", frontClass="",
                     placeholder="Auf Deutsch...", empty="No cards yet.") %}
 <div class="cards">
     {% if word %}
-        <div class="card" id="card" data-id="{{ word.id }}" data-front-field="{{ front_field }}"
-             data-next-url="{{ next_url }}" data-check-url="{{ check_url }}">
-            <p class="card-front {{ front_class }}" id="card-front">{{ word[front_field] }}</p>
+        <div class="card" id="card" data-id="{{ word.id }}" data-front-field="{{ frontField }}"
+             data-next-url="{{ nextUrl }}" data-check-url="{{ checkUrl }}">
+            <p class="card-front {{ frontClass }}" id="card-front">{{ word[frontField] }}</p>
 
             {% if caller %}{{ caller() }}{% endif %}
 
             <form class="translate-form" id="translate-form" data-submit="checkTranslation">
                 <input class="translate-input" id="translate-input" type="text" autocomplete="off"
                        spellcheck="false" lang="de" placeholder="{{ placeholder }}" autofocus>
-                {{ umlaut_buttons("translate-input") }}
+                {{ umlautButtons("translate-input") }}
                 <button class="translate-check-btn" id="check-btn" type="submit">Check</button>
             </form>
 

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "partials/grammar_sheet.html" import grammar_sheet with context %}
+{% from "partials/grammar_sheet.html" import grammarSheet with context %}
 
 {% block title %}Satzbau | DeutschPants{% endblock %}
 
@@ -14,7 +14,7 @@
 
     <div class="cards">
         {% if word %}
-            <div class="card" id="card" data-id="{{ word.id }}" data-next-url="{{ url_for('next_order') }}">
+            <div class="card" id="card" data-id="{{ word.id }}" data-next-url="{{ url_for('nextOrder') }}">
                 <p class="card-front order-front" id="card-front">{{ word.english }}</p>
 
                 {# Words you've placed, in order. Click one to put it back. #}
@@ -58,7 +58,7 @@
         </div>
     </section>
 
-    {{ grammar_sheet(["word_order", "separable_verbs", "weil_denn", "temporal_clauses", "indirect_questions", "infinitive_zu", "connectors", "participles", "relative_clauses"], level=word.level if word else none) }}
+    {{ grammarSheet(["word_order", "separable_verbs", "weil_denn", "temporal_clauses", "indirect_questions", "infinitive_zu", "connectors", "participles", "relative_clauses"], level=word.level if word else none) }}
 {% endblock %}
 
 {% block js %}

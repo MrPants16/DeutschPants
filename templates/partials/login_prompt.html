@@ -1,7 +1,7 @@
 {# Shown to guests on pages that only work with an account. Set `prompt_text` (and optionally
    `prompt_after`, the end of the sentence after the links) before including. #}
 <div class="login-prompt">
-    {{ prompt_text|default("You're practising as a guest, so nothing is saved.") }}
+    {{ promptText|default("You're practising as a guest, so nothing is saved.") }}
     <a href="{{ url_for('accounts.register') }}">Registrieren (Sign up)</a> or
-    <a href="{{ url_for('accounts.login') }}">Anmelden (Log in)</a> {{ prompt_after|default("to keep your progress.") }}
+    <a href="{{ url_for('accounts.login') }}">Anmelden (Log in)</a> {{ promptAfter|default("to keep your progress.") }}
 </div>

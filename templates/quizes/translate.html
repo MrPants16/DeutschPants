@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% from "partials/typed_card.html" import typed_card %}
-{% from "partials/grammar_sheet.html" import grammar_sheet with context %}
+{% from "partials/typed_card.html" import typedCard %}
+{% from "partials/grammar_sheet.html" import grammarSheet with context %}
 
 {% block title %}Übersetzen | DeutschPants{% endblock %}
 
@@ -13,10 +13,10 @@
 {% block main %}
     <h2 class="page-title">Übersetzen</h2>
 
-    {{ typed_card(word, url_for('next_translate'), url_for('check_translate'),
-                  front_class="translate-front", empty="No sentences yet.") }}
+    {{ typedCard(word, url_for('nextTranslate'), url_for('checkTranslate'),
+                  frontClass="translate-front", empty="No sentences yet.") }}
 
-    {{ grammar_sheet(["word_order", "weil_denn", "kein_nicht", "adjective_endings", "connectors", "passive", "konjunktiv2_past", "relative_clauses", "konjunktiv2", "futur1", "infinitive_zu"], level=word.level if word else none) }}
+    {{ grammarSheet(["word_order", "weil_denn", "kein_nicht", "adjective_endings", "connectors", "passive", "konjunktiv2_past", "relative_clauses", "konjunktiv2", "futur1", "infinitive_zu"], level=word.level if word else none) }}
     {% include "partials/umlauts.html" %}
 {% endblock %}
 
