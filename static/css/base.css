@@ -108,7 +108,7 @@ main {
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    padding: 1rem clamp(1.5rem, 6vw, 5rem);  /* more room at the sides on wide screens */
+    padding: 1rem clamp(1.5rem, 12vw, 10rem);  /* pulled in towards the middle, like the page content */
     background: var(--panel);
     border-top: 3px solid transparent;
     border-image: linear-gradient(
@@ -138,6 +138,7 @@ main {
     .SiteFooter {
         flex-direction: column;
         text-align: center;
+        padding: 1rem 1.5rem;
     }
 }
 
