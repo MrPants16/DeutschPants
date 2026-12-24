@@ -108,7 +108,7 @@ main {
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    padding: 1rem 1.5rem;
+    padding: 1rem clamp(1.5rem, 6vw, 5rem);  /* more room at the sides on wide screens */
     background: var(--panel);
     border-top: 3px solid transparent;
     border-image: linear-gradient(
