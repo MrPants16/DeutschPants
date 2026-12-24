@@ -101,10 +101,44 @@ main {
     display: none !important;
 }
 
-footer {
-    padding: 1rem;
-    text-align: center;
-    border-top: 1px solid var(--border);
+/* Site footer: a thin flag stripe on top (like the header), credit left, links right */
+.SiteFooter {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 1rem 1.5rem;
+    background: var(--panel);
+    border-top: 3px solid transparent;
+    border-image: linear-gradient(
+        to right,
+        var(--black) 0%, var(--black) 33.33%,
+        var(--red) 33.33%, var(--red) 66.66%,
+        var(--gold) 66.66%, var(--gold) 100%
+    ) 1;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+}
+
+.SiteFooter a {
+    color: var(--text-soft);
+    text-decoration: none;
+    font-weight: bold;
+}
+
+.SiteFooter a:hover,
+.SiteFooter a:focus-visible {
+    color: var(--gold);
+    text-decoration: underline;
+}
+
+/* Phone: credit and links stacked, centred */
+@media (max-width: 520px) {
+    .SiteFooter {
+        flex-direction: column;
+        text-align: center;
+    }
 }
 
 /* "Heute lernen: card 5 / 20" bar under the header during a daily session */
