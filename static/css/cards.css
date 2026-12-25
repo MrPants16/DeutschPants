@@ -109,6 +109,11 @@
     color: var(--red);
 }
 
+/* Almost right: one more try (Übersetzen, Hören, Satzbau) */
+.feedback-text.almost {
+    color: var(--amber);
+}
+
 /* English meaning shown under the result */
 .card p.feedback-english {
     margin-top: -0.3rem;

@@ -28,6 +28,7 @@
 
     /* Status */
     --green: #2e9e44;           /* correct answer */
+    --amber: #8a6200;           /* "almost right, try once more" (dark enough to read on the light cards) */
     --red-light: #ff4d4d;       /* "die" heading on the dark cheat sheet */
     --danger: #ff5555;          /* Remove buttons */
 

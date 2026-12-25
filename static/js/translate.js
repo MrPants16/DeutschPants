@@ -51,14 +51,33 @@ async function checkTranslation(event) {
         document.getElementById("feedback-german").textContent = "";
         document.getElementById("feedback-meaning").hidden = true;
         nextBtn.textContent = "Skip";
+        nextBtn.hidden = false;
         document.getElementById("feedback").hidden = false;
         input.disabled = false;
         checkBtn.disabled = false;
         input.focus();
         return;
     }
+    if (result.almost) {
+        // Nearly right (Übersetzen, Hören): one more try. The answer stays hidden and
+        // nothing is saved yet; the server marks the next check of this card either way.
+        const text = document.getElementById("feedback-text");
+        text.textContent = result.hint;
+        text.className = "feedback-text almost";
+        document.getElementById("feedback-german").textContent = "";
+        document.getElementById("feedback-meaning").hidden = true;
+        nextBtn.hidden = true;  // use the try first
+        document.getElementById("feedback").hidden = false;
+        input.classList.add("almost");
+        input.disabled = false;
+        checkBtn.disabled = false;
+        input.focus();
+        return;
+    }
     nextBtn.textContent = "Next";
+    nextBtn.hidden = false;
 
+    input.classList.remove("almost");
     input.classList.add(result.correct ? "right" : "wrong");
 
     const text = document.getElementById("feedback-text");
@@ -83,10 +102,11 @@ window.onNewCard = (word) => {
     const input = document.getElementById("translate-input");
     input.value = "";
     input.disabled = false;
-    input.classList.remove("right", "wrong");
+    input.classList.remove("right", "wrong", "almost");
     document.getElementById("check-btn").disabled = false;
     document.getElementById("feedback").hidden = true;
     document.getElementById("next-btn").textContent = "Next";
+    document.getElementById("next-btn").hidden = false;
     input.focus();
     if (window.afterNewCard) window.afterNewCard(word);
 };

@@ -48,12 +48,27 @@ async function checkOrder() {
         return;
     }
 
+    const text = document.getElementById("feedback-text");
+    const nextBtn = document.getElementById("next-btn");
+    if (result.almost) {
+        // Nearly right: one more try. The tiles stay movable, the answer stays hidden,
+        // nothing is saved yet; the server marks the next check of this card either way.
+        answer().classList.add("almost");
+        text.textContent = result.hint;
+        text.className = "feedback-text almost";
+        document.getElementById("feedback-german").textContent = "";
+        nextBtn.hidden = true;  // use the try first
+        document.getElementById("feedback").hidden = false;
+        return;
+    }
+    nextBtn.hidden = false;
+    answer().classList.remove("almost");
+
     // Lock the tiles and show the result
     document.querySelectorAll(".tile").forEach((tile) => (tile.disabled = true));
     answer().classList.add(result.correct ? "right" : "wrong");
     document.getElementById("order-actions").hidden = true;
 
-    const text = document.getElementById("feedback-text");
     text.textContent = result.correct ? "Richtig!" : "Falsch";
     text.className = `feedback-text ${result.correct ? "right" : "wrong"}`;
     document.getElementById("feedback-german").textContent = `Answer: ${result.answer_display}`;
@@ -66,7 +81,8 @@ async function checkOrder() {
 // New card: new tiles, clear the result
 window.onNewCard = (card) => {
     setTiles(card.tiles);
-    answer().classList.remove("right", "wrong");
+    answer().classList.remove("right", "wrong", "almost");
     document.getElementById("order-actions").hidden = false;
     document.getElementById("feedback").hidden = true;
+    document.getElementById("next-btn").hidden = false;
 };

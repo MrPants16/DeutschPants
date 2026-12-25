@@ -1,4 +1,5 @@
 import hashlib, os, random, re, deepl
+from difflib import SequenceMatcher
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, NotRequired, TypedDict
 from zoneinfo import ZoneInfo
@@ -592,6 +593,43 @@ def normalizeSentence(text: str) -> str:
     return " ".join(words).replace("'", "")
 
 
+# ===== "Almost right": one more try =====
+# A wrong sentence (Übersetzen, Hören, Satzbau) that is at least this close to the answer
+# gets one more try before it's marked wrong. The answer isn't shown and nothing is saved yet.
+RETRY_SIMILARITY = 0.8
+
+
+def typedSimilarity(answer: str, expected: str) -> float:
+    """How close a typed sentence is, 0..1, letter by letter (so a typo or a wrong
+    ending still scores high): "ich mochte einen kafee" vs "ich möchte einen kaffee" = 0.95."""
+    return SequenceMatcher(None, normalizeSentence(answer), normalizeSentence(expected)).ratio()
+
+
+def orderSimilarity(answer: str, expected: str) -> tuple[float, int, int]:
+    """Satzbau: (share, words in the right order, words). Every word is on the card already,
+    so what counts is the order: one word out of place in five = 4 of 5 = 0.8."""
+    given, wanted = normalizeSentence(answer).split(), normalizeSentence(expected).split()
+    inOrder = sum(block.size for block in SequenceMatcher(None, given, wanted).get_matching_blocks())
+    return (inOrder / len(wanted) if wanted else 0.0), inOrder, len(wanted)
+
+
+def retryOffered(quiz: str, cardId: int, correct: bool, similarity: float) -> bool:
+    """Should this answer get one more try? Only when it's wrong, close enough, and the
+    first try at this card. The session remembers the offer, so the next check of the
+    same card is always graded (one retry, whatever the browser sends). Any check clears it."""
+    key = f"{quiz}:{cardId}"
+    hadRetry = session.pop("retry", None) == key
+    if correct or hadRetry or similarity < RETRY_SIMILARITY:
+        return False
+    session["retry"] = key
+    return True
+
+
+def almostResponse(cardId: int, hint: str) -> ResponseReturnValue:
+    """The reply for "almost right, try once more": no answer, no confidence change."""
+    return jsonify({"id": cardId, "almost": True, "hint": hint})
+
+
 def getTranslateCard(excludeId: int | None = None, onlyId: int | None = None) -> Row | None:
     """Pick the next Übersetzen card from the words table, weighted by your confidence.
     The German is left out so the answer isn't sent to the browser early."""
@@ -930,7 +968,8 @@ def checkTranslate() -> ResponseReturnValue:
       2. translates back (via DeepL) to the stored English, or
       3. matches DeepL's own German translation of the English.
     Right raises confidence by CONFIDENCE_CHANGES[TRANSLATE_CORRECT_RATING],
-    wrong lowers it by CONFIDENCE_CHANGES[TRANSLATE_WRONG_RATING]."""
+    wrong lowers it by CONFIDENCE_CHANGES[TRANSLATE_WRONG_RATING]. A wrong answer that is
+    RETRY_SIMILARITY close gets one more try first ({"almost": true, "hint": ...})."""
     data = request.get_json(silent=True) or {}
     wordId = data.get("id")
     answer = (data.get("answer") or "").strip()
@@ -968,6 +1007,11 @@ def checkTranslate() -> ResponseReturnValue:
         except deepl.DeepLException as e:
             app.logger.warning("DeepL failed (translate check): %s", e)
             return jsonify({"error": DEEPL_FAILED_MESSAGE}), 502
+
+    similarity = typedSimilarity(answer, german)
+    if retryOffered("translate", wordId, correct, similarity):
+        return almostResponse(wordId, f"Fast! Your sentence is {int(similarity * 100)}% right. "
+                                      "Fix it and check again (one more try).")
 
     rating = TRANSLATE_CORRECT_RATING if correct else TRANSLATE_WRONG_RATING
     newConfidence = changeConfidence("translate", wordId, rating)
@@ -1220,6 +1264,10 @@ def checkOrder() -> ResponseReturnValue:
         return jsonify({"error": f"no sentence with id {cardId}"}), 404
 
     correct = normalizeSentence(answer) == normalizeSentence(row["german"])
+    similarity, inOrder, total = orderSimilarity(answer, row["german"])
+    if retryOffered("order", cardId, correct, similarity):
+        return almostResponse(cardId, f"Fast! {inOrder} of {total} words are in the right order. "
+                                      "Move them and check again (one more try).")
     rating = ORDER_CORRECT_RATING if correct else ORDER_WRONG_RATING
     logAnswer("order", cardId, correct)
     return jsonify({
@@ -1247,6 +1295,10 @@ def checkListen() -> ResponseReturnValue:
         return jsonify({"error": f"no sentence with id {cardId}"}), 404
 
     correct = normalizeSentence(answer) == normalizeSentence(row["german"])
+    similarity = typedSimilarity(answer, row["german"])
+    if retryOffered("listen", cardId, correct, similarity):
+        return almostResponse(cardId, f"Fast! What you typed is {int(similarity * 100)}% right. "
+                                      "Listen again, fix it and check again (one more try).")
     rating = LISTEN_CORRECT_RATING if correct else LISTEN_WRONG_RATING
     logAnswer("listen", cardId, correct)
     return jsonify({

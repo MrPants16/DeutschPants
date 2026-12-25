@@ -33,6 +33,11 @@
     border-color: var(--red);
 }
 
+.tile-answer.almost {
+    border-style: solid;
+    border-color: var(--amber);
+}
+
 /* The shuffled words to pick from */
 .tile-pool {
     display: flex;

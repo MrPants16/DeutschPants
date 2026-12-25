@@ -154,3 +154,73 @@ def testB1GrammarRules(client: FlaskClient) -> None:
     for slug in ("verbs_prepositions", "futur1", "plusquamperfekt", "infinitive_zu",
                  "indirect_questions", "temporal_clauses", "n_declension", "konjunktiv2", "relative_clauses"):
         assert f'id="{slug}" data-level="B1"' in page
+
+
+# ----- "Almost right": one more try (Übersetzen, Hören, Satzbau) -----
+
+@pytest.fixture
+def berlinSentence(appModule: ModuleType) -> dict:
+    """A five-word sentence, so one word out of place is 4 of 5 = 80%."""
+    import db
+
+    german = "Wir fahren morgen nach Berlin."
+    if db.queryOne("SELECT id FROM words WHERE german = %s", (german,)) is None:
+        db.execute("INSERT INTO words (english, german) VALUES ('We are going to Berlin tomorrow.', %s)", (german,))
+    row = db.queryOne("SELECT id, english, german FROM words WHERE german = %s", (german,))
+    assert row is not None
+    return row
+
+
+def answerCount(username: str) -> int:
+    import db
+
+    return db.queryCount("SELECT COUNT(*) AS n FROM answers WHERE user_id = %s", (userRow(username)["id"],))
+
+
+def testSimilarityMeasures(appModule: ModuleType) -> None:
+    assert appModule.typedSimilarity("Ich hab Hunger", "Ich habe Hunger.") > 0.9
+    assert appModule.typedSimilarity("Ich bin müde", "Ich habe Hunger.") < 0.8
+    assert appModule.orderSimilarity("Wir fahren nach Berlin morgen", "Wir fahren morgen nach Berlin.") == (0.8, 4, 5)
+    assert appModule.orderSimilarity("Hunger habe ich", "Ich habe Hunger.")[0] < 0.8
+
+
+def testNearMissGetsOneRetryThenIsMarked(loggedIn: FlaskClient, username: str, hungrySentence: dict) -> None:
+    body = {"id": hungrySentence["id"], "answer": "Ich hab Hunger"}
+    before = answerCount(username)
+    first = jsonOf(postJson(loggedIn, "/api/translate/check", body))
+    assert first["almost"] and "%" in first["hint"]
+    assert "german" not in first and "answer_display" not in first  # the answer isn't given away
+    assert answerCount(username) == before  # nothing saved yet
+    second = jsonOf(postJson(loggedIn, "/api/translate/check", body))
+    assert "almost" not in second and second["correct"] is False
+    assert second["answer_display"] == "Ich habe Hunger."
+    assert answerCount(username) == before + 1
+
+
+def testRetryCanBeRight(loggedIn: FlaskClient, hungrySentence: dict) -> None:
+    postJson(loggedIn, "/api/translate/check", {"id": hungrySentence["id"], "answer": "Ich hab Hunger"})
+    result = jsonOf(postJson(loggedIn, "/api/translate/check", {"id": hungrySentence["id"], "answer": "Ich habe Hunger"}))
+    assert result["correct"] is True
+
+
+def testFarOffAnswerIsMarkedStraightAway(loggedIn: FlaskClient, hungrySentence: dict) -> None:
+    result = jsonOf(postJson(loggedIn, "/api/translate/check", {"id": hungrySentence["id"], "answer": "Etwas ganz anderes"}))
+    assert "almost" not in result and result["correct"] is False
+
+
+def testListenRetry(client: FlaskClient, hungrySentence: dict) -> None:
+    body = {"id": hungrySentence["id"], "answer": "Ich habe Hungr"}
+    assert jsonOf(postJson(client, "/api/listen/check", body))["almost"]
+    assert jsonOf(postJson(client, "/api/listen/check", body))["correct"] is False
+
+
+def testOrderRetry(client: FlaskClient, berlinSentence: dict) -> None:
+    body = {"id": berlinSentence["id"], "answer": "Wir fahren nach Berlin morgen"}
+    first = jsonOf(postJson(client, "/api/order/check", body))
+    assert first["almost"] and "4 of 5" in first["hint"]
+    assert jsonOf(postJson(client, "/api/order/check", body))["correct"] is False
+
+
+def testOrderFarOffIsMarked(client: FlaskClient, berlinSentence: dict) -> None:
+    body = {"id": berlinSentence["id"], "answer": "Berlin nach morgen fahren Wir"}
+    assert "almost" not in jsonOf(postJson(client, "/api/order/check", body))
