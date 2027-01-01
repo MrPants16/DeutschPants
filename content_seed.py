@@ -350,3 +350,28 @@ CASE_SENTENCES_MORE = [
     ("Ungeachtet [aller Warnungen] fuhr er weiter.", "Regardless of all the warnings, he drove on.", "Genitiv",
      "ungeachtet (regardless of) takes the genitive.", "B2"),
 ]
+
+
+# Farben quiz (migrations.py step "seed_colors"): (German, other accepted answers, English,
+# hex shown on the card, level). The card shows only the colour, so look-alikes accept each
+# other's names (Lila/Violett, Rosa/Magenta). "ß" also matches "ss", a leading "das" is ignored.
+COLORS = [
+    ("Blau", "", "Blue", "#0078D5", "A1"),
+    ("Grün", "", "Green", "#62C579", "A1"),
+    ("Gelb", "", "Yellow", "#F8E36E", "A1"),
+    ("Orange", "", "Orange", "#FF992C", "A1"),
+    ("Rot", "", "Red", "#EF6060", "A1"),
+    ("Rosa", "Pink", "Pink", "#F58CDE", "A1"),
+    ("Lila", "Violett, Purpur", "Purple", "#BD6FE9", "A1"),
+    ("Braun", "", "Brown", "#866D6D", "A1"),
+    ("Weiß", "", "White", "#FCFCFC", "A1"),
+    ("Grau", "", "Gray", "#808080", "A1"),
+    ("Schwarz", "", "Black", "#000000", "A1"),
+    ("Türkis", "Petrol, Blaugrün", "Teal", "#7FC9BC", "A2"),
+    ("Dunkelrot", "Weinrot, Bordeaux, Bordeauxrot, Kastanienbraun", "Maroon", "#AF210B", "A2"),
+    ("Magenta", "Pink", "Magenta", "#BA2EA6", "A2"),
+    ("Violett", "Lila", "Violet", "#8874C6", "A2"),
+    ("Gold", "Golden, Goldfarben", "Gold", "#CF9F66", "A2"),
+    ("Beige", "", "Beige", "#E5D5CB", "A2"),
+    ("Cremefarben", "Creme, Cremeweiß", "Cream", "#FDF5E6", "A2"),
+]

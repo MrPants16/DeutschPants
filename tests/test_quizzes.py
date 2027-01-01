@@ -1,4 +1,5 @@
 """The quizzes, Heute lernen, Grammatik and the DeepL protection."""
+import re
 from types import ModuleType
 
 import pytest
@@ -25,14 +26,14 @@ def hungrySentence(appModule: ModuleType) -> dict:
 @pytest.mark.parametrize("path", [
     "/", "/daily", "/progress", "/grammar", "/translator", "/words", "/settings",
     "/quizes/sentences", "/quizes/der", "/quizes/verbs", "/quizes/nouns", "/quizes/translate",
-    "/quizes/order", "/quizes/listen", "/quizes/plural", "/quizes/cases", "/quizes/numbers", "/quizes/which-case",
+    "/quizes/order", "/quizes/listen", "/quizes/plural", "/quizes/cases", "/quizes/numbers", "/quizes/which-case", "/quizes/colors",
 ])
 def testPagesLoad(loggedIn: FlaskClient, path: str) -> None:
     assert loggedIn.get(path).status_code == 200
 
 
 @pytest.mark.parametrize("quiz", ["words", "der", "verbs", "nouns", "translate", "order", "listen",
-                                  "plural", "cases", "which-case", "numbers"])
+                                  "plural", "cases", "which-case", "numbers", "colors"])
 def testNextCard(client: FlaskClient, quiz: str) -> None:
     response = client.get(f"/api/{quiz}/next")
     assert response.status_code == 200 and response.is_json
@@ -224,3 +225,63 @@ def testOrderRetry(client: FlaskClient, berlinSentence: dict) -> None:
 def testOrderFarOffIsMarked(client: FlaskClient, berlinSentence: dict) -> None:
     body = {"id": berlinSentence["id"], "answer": "Berlin nach morgen fahren Wir"}
     assert "almost" not in jsonOf(postJson(client, "/api/order/check", body))
+
+
+# ----- Farben -----
+
+def colorId(name: str) -> int:
+    import db
+
+    row = db.queryOne("SELECT id FROM colors WHERE german = %s", (name,))
+    assert row is not None, f"no colour {name!r}"
+    return int(row["id"])
+
+
+def testColorCardHidesTheAnswer(client: FlaskClient) -> None:
+    card = jsonOf(client.get("/api/colors/next"))
+    assert re.fullmatch(r"#[0-9A-Fa-f]{6}", card["hex"]) and card["prompt"] == "Welche Farbe ist das?"
+    assert "german" not in card and "english" not in card and "alternatives" not in card
+
+
+@pytest.mark.parametrize("name, answer, correct", [
+    ("Blau", "Blau", True),
+    ("Blau", "blau", True),
+    ("Blau", "das Blau", True),
+    ("Weiß", "weiss", True),
+    ("Rosa", "Pink", True),
+    ("Lila", "violett", True),
+    ("Dunkelrot", "Weinrot", True),
+    ("Grün", "grun", False),  # umlauts matter, like the other quizzes
+    ("Blau", "Rot", False),
+    ("Blau", "blue", False),
+])
+def testColorAnswers(client: FlaskClient, name: str, answer: str, correct: bool) -> None:
+    result = jsonOf(postJson(client, "/api/colors/check", {"id": colorId(name), "answer": answer}))
+    assert result["correct"] is correct and result["answer_display"] == name
+
+
+def testColorNoteGivesEnglishAndAlternatives(client: FlaskClient) -> None:
+    result = jsonOf(postJson(client, "/api/colors/check", {"id": colorId("Türkis"), "answer": "Blau"}))
+    assert result["note"] == "Teal (also: Petrol, Blaugrün)"
+
+
+def testColorsInAlleWoerter(client: FlaskClient) -> None:
+    page = client.get("/words").get_data(as_text=True)
+    assert "Farben (Colours)" in page and "Schwarz" in page
+
+
+def testColorsOnHomePage(client: FlaskClient) -> None:
+    assert 'href="/quizes/colors"' in client.get("/").get_data(as_text=True)
+
+
+def testColorsInHeuteLernen(loggedIn: FlaskClient, appModule: ModuleType) -> None:
+    with appModule.app.test_request_context():
+        pool = appModule.quizCards("colors")
+    assert pool and appModule.cardLabel(pool[0]) == pool[0]["german"]
+    # A Farben card opened from a session shows the daily banner
+    with loggedIn.session_transaction() as session:
+        session["daily"] = {"items": [["colors", pool[0]["id"]]], "total": 1, "position": 0, "mode": "mix"}
+    response = loggedIn.get("/daily/next")
+    assert "/quizes/colors?card=" in response.headers["Location"]
+    page = loggedIn.get(response.headers["Location"]).get_data(as_text=True)
+    assert "daily-banner" in page and 'id="color-swatch"' in page

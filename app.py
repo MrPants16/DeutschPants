@@ -252,6 +252,8 @@ LISTEN_WRONG_RATING = 2
 
 PLURAL_CORRECT_RATING = 4
 PLURAL_WRONG_RATING = 2
+COLORS_CORRECT_RATING = 4  # Farben
+COLORS_WRONG_RATING = 2
 
 CASE_CORRECT_RATING = 4
 CASE_WRONG_RATING = 2
@@ -329,6 +331,7 @@ QUIZZES: dict[str, QuizInfo] = {
     "verbs": {"title": "Verben", "endpoint": "quizVerbs", "table": "verbs", "fields": "infinitive"},
     "which_case": {"title": "Welcher Fall?", "endpoint": "quizWhichCase", "table": "case_sentences",
                    "fields": "sentence"},
+    "colors": {"title": "Farben", "endpoint": "quizColors", "table": "colors", "fields": "german"},
     "numbers": {"title": "Zahlen & Uhrzeit", "endpoint": "quizNumbers"},  # random cards, nothing stored
 }
 
@@ -854,6 +857,7 @@ WORD_TABLES = [
     ("verbs", "Verben (Verbs)", "id, infinitive, english, level", ["verbs"]),
     ("case_sentences", "Welcher Fall? (Case sentences)", "id, sentence, english, grammatical_case, level",
      ["which_case"]),
+    ("colors", "Farben (Colours)", "id, german, alternatives, english, hex, level", ["colors"]),
 ]
 
 
@@ -1334,6 +1338,61 @@ def checkPlural() -> ResponseReturnValue:
         "answer_display": f"die {row['plural']}",
         "note": f"{row['word']} = {row['english']}",
         "confidence": changeConfidence("plural", cardId, rating),
+    })
+
+
+# ----- Farben: a colour on the card, type its German name -----
+
+def getColorCard(excludeId: int | None = None, onlyId: int | None = None) -> Row | None:
+    """Farben card: just the colour (hex) and a question. The German and English names
+    stay on the server until you've answered."""
+    rows = cardRows("colors", "t.id, t.hex, t.level", onlyId=onlyId)
+    card = choose(rows, excludeId, onlyId)
+    if card is not None:
+        card["prompt"] = "Welche Farbe ist das?"
+    return card
+
+
+def normalizeColor(text: str) -> str:
+    """Compare colour names loosely: capitals, spaces, hyphens and a leading "das" don't
+    matter, and ß = ss ("das Weiß" matches "weiss"). Umlauts do matter (grün, not grun)."""
+    words = text.lower().split()
+    if len(words) > 1 and words[0] == "das":  # das Blau
+        words = words[1:]
+    return german.normalizeSpoken(" ".join(words))
+
+
+@app.route("/quizes/colors")
+def quizColors() -> ResponseReturnValue:
+    return renderQuiz("quizes/colors.html", getColorCard(onlyId=requestedCard()))
+
+
+@app.route("/api/colors/next")
+def nextColor() -> ResponseReturnValue:
+    return nextCardResponse(getColorCard(request.args.get("exclude", type=int)), "no colours yet")
+
+
+@app.route("/api/colors/check", methods=["POST"])
+def checkColor() -> ResponseReturnValue:
+    """Farben: JSON {"id": 1, "answer": "Blau"}. The main name or any of the alternatives."""
+    cardId, answer, _ = readAnswer()
+    if cardId is None or not answer:
+        return jsonify({"error": "id and answer are required"}), 400
+    row = queryOne("SELECT german, alternatives, english FROM colors WHERE id = %s", (cardId,))
+    if row is None:
+        return jsonify({"error": f"no colour with id {cardId}"}), 404
+
+    accepted = [row["german"], *(a.strip() for a in row["alternatives"].split(",") if a.strip())]
+    correct = normalizeColor(answer) in {normalizeColor(a) for a in accepted}
+    rating = COLORS_CORRECT_RATING if correct else COLORS_WRONG_RATING
+    logAnswer("colors", cardId, correct)
+    others = accepted[1:]
+    return jsonify({
+        "id": cardId,
+        "correct": correct,
+        "answer_display": row["german"],
+        "note": row["english"] + (f" (also: {', '.join(others)})" if others else ""),
+        "confidence": changeConfidence("colors", cardId, rating),
     })
 
 

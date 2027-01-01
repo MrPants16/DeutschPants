@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "partials/grammar_sheet.html" import grammarSheet with context %}
+{% from "partials/typed_card.html" import typedCard %}
+
+{% block title %}Farben | DeutschPants{% endblock %}
+
+{% block css %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/cards.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/translate.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/colors.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/grammar.css') }}">
+{% endblock %}
+
+{% block main %}
+    <h2 class="page-title">Farben</h2>
+
+    {% call typedCard(word, url_for('nextColor'), url_for('checkColor'), frontField="prompt",
+                       frontClass="color-question", placeholder="Die Farbe auf Deutsch...",
+                       empty="No colours yet.") %}
+        {# The colour to name. colors.js paints it from data-hex (no inline styles). #}
+        <div class="color-swatch" id="color-swatch" data-hex="{{ word.hex }}" role="img"
+             aria-label="A colour swatch"></div>
+    {% endcall %}
+
+    <section class="cheat-sheet">
+        <h3 class="cheat-title">Spickzettel</h3>
+        <div class="cheat-box">
+            <p class="cheat-intro">Colours are <b>adjectives</b>, written small: <i>Das Auto ist <b>blau</b>.</i>
+                As a noun (the colour itself) they're neuter and capitalised: <i><b>das</b> Blau</i>.</p>
+            <div class="table-wrap">
+                <table class="cheat-table">
+                    <thead><tr><th>Pattern</th><th>Meaning</th><th>Examples</th></tr></thead>
+                    <tbody>
+                        <tr><td class="hl">hell-</td><td>light</td><td>hellblau, hellgrün</td></tr>
+                        <tr><td class="hl">dunkel-</td><td>dark</td><td>dunkelblau, dunkelrot</td></tr>
+                        <tr><td class="hl">-lich</td><td>-ish</td><td>bläulich, rötlich, grünlich</td></tr>
+                        <tr><td class="hl">before a noun</td><td>takes an ending</td><td>ein blau<b>es</b> Hemd, der rot<b>e</b> Apfel, mit schwarz<b>en</b> Schuhen</td></tr>
+                        <tr><td class="hl">rosa, lila, orange, beige</td><td>usually no ending</td><td>ein rosa Kleid, die lila Jacke</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="rhythm">Ask: <b>Welche Farbe hat …?</b> (What colour is …?) &rarr; <i>Der Himmel ist blau.</i></p>
+        </div>
+    </section>
+
+    {% include "partials/umlauts.html" %}
+
+    {{ grammarSheet(["adjective_endings"], level=word.level if word else none) }}
+{% endblock %}
+
+{% block js %}
+    <script src="{{ url_for('static', filename='js/cards.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/translate.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/colors.js') }}"></script>
+{% endblock %}

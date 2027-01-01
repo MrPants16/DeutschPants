@@ -1,0 +1,22 @@
+/* Farben quiz: the colour swatch on the card */
+.card-front.color-question {
+    font-size: 1.4rem;
+}
+
+.color-swatch {
+    width: 160px;
+    height: 160px;
+    margin: 0.5rem auto 1rem;
+    border-radius: 16px;
+    /* A border and shadow so white, cream and beige still stand out from the light card */
+    border: 1px solid rgba(0, 0, 0, 0.15);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    background: var(--card-bg);
+}
+
+@media (max-width: 480px) {
+    .color-swatch {
+        width: 120px;
+        height: 120px;
+    }
+}

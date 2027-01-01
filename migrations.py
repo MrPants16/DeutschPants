@@ -219,6 +219,29 @@ def migrate() -> None:
         insertCaseSentences(c.CASE_SENTENCES_MORE)
         markDone("seed_case_sentences_more")
 
+    # 9. Farben quiz: a colour on the card, type its German name
+    execute(
+        f"""
+        CREATE TABLE IF NOT EXISTS colors (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            german VARCHAR(50) NOT NULL UNIQUE,              -- the answer shown, e.g. "Blau"
+            alternatives VARCHAR(255) NOT NULL DEFAULT '',   -- other accepted answers, comma separated
+            english VARCHAR(50) NOT NULL DEFAULT '',
+            hex CHAR(7) CHARACTER SET ascii NOT NULL,        -- colour on the card, e.g. "#0078D5"
+            level {levelType}
+        ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
+        """
+    )
+    if not stepDone("seed_colors"):
+        import content_seed as c
+
+        for german, alternatives, english, hexColor, level in c.COLORS:
+            execute(  # german is UNIQUE, so IGNORE skips ones already there
+                "INSERT IGNORE INTO colors (german, alternatives, english, hex, level) VALUES (%s, %s, %s, %s, %s)",
+                (german, alternatives, english, hexColor, level),
+            )
+        markDone("seed_colors")
+
 
 def insertCaseSentences(rows: list[tuple[str, str, str, str, str]]) -> None:
     for sentence, english, case, reason, level in rows:

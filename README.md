@@ -1,7 +1,7 @@
 # DeutschPants
 
 A small website for learning German: flash-card quizzes (sentences, der/die/das, verbs,
-plurals, cases, word order, listening, numbers and times), a daily 10-card session
+plurals, cases, word order, listening, colours, numbers and times), a daily 10-card session
 ("Heute lernen"), progress charts, grammar cheat sheets from A1 to B2 and a DeepL translator.
 Anyone can practise; an account saves your confidence for every card.
 
