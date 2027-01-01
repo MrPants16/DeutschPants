@@ -31,6 +31,7 @@ It's still a handy check that the database settings work.
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_DATABASE` | no | Where MySQL is (defaults are in `db.py`; database `german`). |
 | `DEEPL_KEY` | for checking | DeepL API key. Used by the translator and to check answers that aren't an exact match. Without DeepL, exact answers still work. |
 | `SESSION_COOKIE_SECURE` | no | `auto` (default): the login cookie is HTTPS-only when the request came in over HTTPS, so logging in over plain `http://` on your LAN still works. `1`: always HTTPS-only. `0`: never. |
+| `SITE_URL` | no | The public address, default `https://de.mrpants.ca` (no trailing slash). Canonical links, `sitemap.xml`, `robots.txt` and link previews always use it. |
 | `TRUSTED_PROXIES` | no | Number of reverse proxies in front of the app (nginx, Caddy, Cloudflare Tunnel, ...). Set it to `1` behind one proxy, so the app sees the visitor's real IP and HTTPS. Leave it at `0` when people connect to gunicorn directly: the headers could be faked. |
 
 DeepL limits live in `app.py`: `DEEPL_CHARS_PER_DAY` (each account, or each IP for guests) and
@@ -45,6 +46,30 @@ gunicorn -w 3 -b 0.0.0.0:8000 app:app
 
 Put it behind HTTPS (a reverse proxy, with `TRUSTED_PROXIES=1`). Several workers are fine:
 the daily confidence decay is claimed by one worker through the database.
+
+## Being found and shared
+
+`seo.py` serves what search engines and link previews look for:
+
+- **`/sitemap.xml`**: every public page (the home page, Heute lernen, Grammatik, Alle Wörter,
+  every quiz). Add a new page to `PUBLIC_PAGES` with a one-line description.
+- **`/robots.txt`**: crawl the pages, skip `/api/`, account actions and personal pages.
+- **`<head>` tags** on every page: description, canonical link, Open Graph / Twitter link
+  previews with `static/img/og-image.png`, and `noindex` on login, sign-up, settings,
+  Fortschritt and any address with `?...`.
+- **`/manifest.webmanifest`** and icons (`static/img/icon-*.png`, `apple-touch-icon.png`):
+  "Add to Home Screen" on phones.
+
+Once it's live on HTTPS at de.mrpants.ca:
+
+1. [Google Search Console](https://search.google.com/search-console): add the domain, verify it
+   with the DNS TXT record it gives you, then submit `https://de.mrpants.ca/sitemap.xml`.
+2. [Bing Webmaster Tools](https://www.bing.com/webmasters): import from Search Console (this
+   also covers DuckDuckGo and Yahoo, which use Bing's index).
+3. Check a link preview by pasting the address into a chat, or with
+   [opengraph.xyz](https://www.opengraph.xyz/).
+4. Link to it from places people already look: your GitHub profile and repository "Website"
+   field, mrpants.ca, and anywhere you share German-learning tips.
 
 ## Moving data from before accounts existed
 
@@ -85,6 +110,7 @@ replaced by a fake, so the tests never use your DeepL characters.
 | File | What's in it |
 | --- | --- |
 | `app.py` | Routes for every page and quiz, the card picker, Heute lernen, progress, settings, DeepL, security headers |
+| `seo.py` | sitemap.xml, robots.txt, the web app manifest and the description / canonical / link-preview tags |
 | `accounts.py` | Sign-up, login, logout, CSRF, rate limiting, the Konto actions (email, password, export, delete) |
 | `db.py` | MySQL connection (one per request) and the `query` / `queryOne` / `queryCount` / `execute` helpers |
 | `migrations.py` | Schema changes, applied once each, in order |

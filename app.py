@@ -19,6 +19,7 @@ load_dotenv()
 initDb()
 
 import accounts  # noqa: E402  (needs the tables from initDb)
+import seo  # noqa: E402
 from accounts import currentUserId  # noqa: E402
 
 # The login cookie's Secure flag ("only send over https"), from SESSION_COOKIE_SECURE in .env:
@@ -66,6 +67,7 @@ if not app.config["SECRET_KEY"]:
 if len(app.config["SECRET_KEY"]) < 32:
     app.logger.warning("SECRET_KEY is short: use 32+ random characters, e.g. python -c \"import secrets; print(secrets.token_urlsafe(48))\"")
 app.register_blueprint(accounts.bp)
+app.register_blueprint(seo.bp)  # sitemap.xml, robots.txt, manifest, <head> tags
 initApp(app)  # one database connection per request (db.py)
 
 # Behind a reverse proxy (nginx, Caddy, Traefik, a Cloudflare tunnel ...) every request seems to
