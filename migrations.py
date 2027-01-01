@@ -248,6 +248,16 @@ def migrate() -> None:
         for german, _, _, hexColor, _ in c.COLORS:
             execute("UPDATE colors SET hex = %s WHERE german = %s", (hexColor, german))
         markDone("color_hex_standard")
+    # One-off: B1/B2 shades, hellblau, dunkelgrün, ... (content_seed.COLORS_SHADES)
+    if not stepDone("seed_colors_shades"):
+        import content_seed as c
+
+        for german, alternatives, english, hexColor, level in c.COLORS_SHADES:
+            execute(
+                "INSERT IGNORE INTO colors (german, alternatives, english, hex, level) VALUES (%s, %s, %s, %s, %s)",
+                (german, alternatives, english, hexColor, level),
+            )
+        markDone("seed_colors_shades")
 
     # 10. Tiere quiz: a picture of an animal, type its German name (with or without the article)
     execute(

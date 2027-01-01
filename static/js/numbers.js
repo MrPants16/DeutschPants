@@ -50,6 +50,11 @@ async function checkNumber(event) {
 }
 
 async function nextNumber() {
+    // In a Heute lernen session, the next card may be in a different quiz
+    if (document.body.dataset.daily) {
+        window.location.href = "/daily/next";
+        return;
+    }
     const response = await fetch("/api/numbers/next");
     window.numberCard = await response.json();
 

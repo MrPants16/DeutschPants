@@ -409,3 +409,31 @@ ANIMALS = [
     ("Schnecke", "die", "", "snail", "tier-24.svg", "B1"),
     ("Ziege", "die", "", "goat", "tier-25.svg", "B1"),
 ]
+
+
+# Farben B1/B2 (migrations.py step "seed_colors_shades"): light (hell-) and dark (dunkel-)
+# shades of the A1/A2 colours. Same columns as COLORS. Not included: Schwarz/Weiß (no
+# shades), Dunkelrot (already in COLORS) and Dunkelgelb (looks like Gold). Typing just the
+# base colour ("Blau" for Hellblau) gets one more try with a "lighter or darker?" hint.
+COLORS_SHADES = [
+    ("Hellblau", "", "Light blue", "#ADD8E6", "B1"),
+    ("Dunkelblau", "", "Dark blue", "#00008B", "B1"),
+    ("Hellgrün", "", "Light green", "#90EE90", "B1"),
+    ("Dunkelgrün", "", "Dark green", "#006400", "B1"),
+    ("Hellgelb", "", "Light yellow", "#FFFF99", "B1"),
+    ("Hellrot", "", "Light red", "#FF6666", "B1"),
+    ("Hellorange", "", "Light orange", "#FFB366", "B1"),
+    ("Dunkelorange", "", "Dark orange", "#CC5500", "B1"),
+    ("Hellbraun", "", "Light brown", "#B5835A", "B1"),
+    ("Dunkelbraun", "", "Dark brown", "#5C3317", "B1"),
+    ("Hellgrau", "", "Light gray", "#D3D3D3", "B1"),
+    ("Dunkelgrau", "", "Dark gray", "#505050", "B1"),
+    ("Hellrosa", "", "Light pink", "#FFE4EC", "B2"),
+    ("Dunkelrosa", "", "Dark pink", "#E75480", "B2"),
+    ("Helllila", "Hellviolett", "Light purple", "#CC88CC", "B2"),
+    ("Dunkellila", "Dunkelviolett", "Dark purple", "#4B0050", "B2"),
+    ("Helltürkis", "", "Light turquoise", "#AFEEEE", "B2"),
+    ("Dunkeltürkis", "", "Dark turquoise", "#00868B", "B2"),
+    ("Hellviolett", "Helllila", "Light violet", "#C080FF", "B2"),
+    ("Dunkelviolett", "Dunkellila", "Dark violet", "#5A00A0", "B2"),
+]

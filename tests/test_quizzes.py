@@ -356,5 +356,63 @@ def testColorsAreTheStandardOnes(appModule: ModuleType) -> None:
     import db
 
     stored = {r["german"]: r["hex"] for r in db.query("SELECT german, hex FROM colors")}
-    assert stored == {german: hexColor for german, _, _, hexColor, _ in content_seed.COLORS}
+    assert stored == {german: hexColor for german, _, _, hexColor, _ in content_seed.COLORS + content_seed.COLORS_SHADES}
     assert stored["Rot"] == "#FF0000" and stored["Gold"] == "#D4AF37"
+
+
+def testColorShadesAtB1AndB2(appModule: ModuleType) -> None:
+    import db
+
+    counts = {r["level"]: r["n"] for r in db.query("SELECT level, COUNT(*) AS n FROM colors GROUP BY level")}
+    assert counts == {"A1": 11, "A2": 7, "B1": 12, "B2": 8}
+    assert appModule.shadeBase("Hellgrün") == "Grün" and appModule.shadeBase("Blau") is None
+
+
+@pytest.mark.parametrize("name, answer, correct", [
+    ("Hellgrün", "hellgrün", True),
+    ("Dunkelblau", "Dunkelblau", True),
+    ("Helllila", "hell-lila", True),
+    ("Helllila", "Hellviolett", True),
+    ("Hellblau", "Dunkelblau", False),
+])
+def testColorShadeAnswers(client: FlaskClient, name: str, answer: str, correct: bool) -> None:
+    assert jsonOf(postJson(client, "/api/colors/check", {"id": colorId(name), "answer": answer}))["correct"] is correct
+
+
+def testBaseColourForAShadeGetsOneMoreTry(client: FlaskClient) -> None:
+    body = {"id": colorId("Hellblau"), "answer": "Blau"}
+    first = jsonOf(postJson(client, "/api/colors/check", body))
+    assert first["almost"] and "shade of Blau" in first["hint"] and "answer_display" not in first
+    second = jsonOf(postJson(client, "/api/colors/check", body))
+    assert second["correct"] is False and second["answer_display"] == "Hellblau"
+
+
+# ----- Every quiz is in Heute lernen -----
+
+def testEveryQuizCanComeUpInHeuteLernen(appModule: ModuleType) -> None:
+    """Quizzes with stored cards are picked from their cards; Zahlen is added to every session."""
+    with appModule.app.test_request_context():
+        for key, info in appModule.QUIZZES.items():
+            if "table" in info:
+                assert appModule.quizCards(key, levelsOnly=False), f"{key} has no cards for Heute lernen"
+            else:
+                assert key == "numbers"
+
+
+def testEverySessionHasOneZahlenCard(loggedIn: FlaskClient) -> None:
+    for _ in range(5):
+        loggedIn.get("/daily/start?mode=mix")
+        with loggedIn.session_transaction() as session:
+            plan = session["daily"]
+        quizzes = [quiz for quiz, _ in plan["items"]]
+        assert quizzes.count("numbers") == 1 and plan["total"] == len(quizzes) == 10
+
+
+def testZahlenInASession(loggedIn: FlaskClient) -> None:
+    with loggedIn.session_transaction() as session:
+        session["daily"] = {"items": [["numbers", None]], "total": 1, "position": 0, "mode": "mix"}
+    response = loggedIn.get("/daily/next")
+    assert response.headers["Location"] == "/quizes/numbers?daily=1"
+    page = loggedIn.get(response.headers["Location"]).get_data(as_text=True)
+    assert "daily-banner" in page and 'data-daily="1"' in page
+    assert "done=1" in loggedIn.get("/daily/next").headers["Location"]

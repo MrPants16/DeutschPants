@@ -1366,6 +1366,15 @@ def normalizeColor(text: str) -> str:
     return german.normalizeSpoken(" ".join(words))
 
 
+def shadeBase(name: str) -> str | None:
+    """The base colour of a shade: "Hellblau" -> "Blau", "Dunkelgrün" -> "Grün"; None otherwise
+    (Dunkelrot is its own A2 colour, but "Rot" is still its base)."""
+    for prefix in ("Hell", "Dunkel"):
+        if name.startswith(prefix) and len(name) > len(prefix):
+            return name[len(prefix):].capitalize()
+    return None
+
+
 @app.route("/quizes/colors")
 def quizColors() -> ResponseReturnValue:
     return renderQuiz("quizes/colors.html", getColorCard(onlyId=requestedCard()))
@@ -1388,6 +1397,11 @@ def checkColor() -> ResponseReturnValue:
 
     accepted = [row["german"], *(a.strip() for a in row["alternatives"].split(",") if a.strip())]
     correct = normalizeColor(answer) in {normalizeColor(a) for a in accepted}
+    # A shade (Hellblau, Dunkelgrün) answered with just its base colour ("Blau"): one more try
+    base = shadeBase(row["german"])
+    if retryOffered("colors", cardId, correct, 1.0 if base and normalizeColor(answer) == normalizeColor(base) else 0.0):
+        return almostResponse(cardId, f"Fast! It's a shade of {base}: lighter (hell-) or darker (dunkel-)? "
+                                      "One more try.")
     rating = COLORS_CORRECT_RATING if correct else COLORS_WRONG_RATING
     logAnswer("colors", cardId, correct)
     others = accepted[1:]
@@ -1689,7 +1703,11 @@ def buildDailyItems(mode: str) -> list[list]:
     cards = [card for key in QUIZZES for card in quizCards(key)]
     # Weighted sampling without replacement: weight = 1 - confidence, like the quizzes
     ranked = sorted(cards, key=lambda c: random.random() ** (1 / max(1 - c["confidence"], 0.01)), reverse=True)
-    return [[c["quiz"], c["id"]] for c in ranked[:DAILY_SESSION_SIZE]]
+    items: list[list] = [[c["quiz"], c["id"]] for c in ranked[:DAILY_SESSION_SIZE - 1]]
+    # Zahlen & Uhrzeit has no stored cards (every number is random), so it can't be picked
+    # above: every session gets one Zahlen card, somewhere in the middle (card id None)
+    items.insert(random.randint(0, len(items)), ["numbers", None])
+    return items
 
 
 @app.context_processor
