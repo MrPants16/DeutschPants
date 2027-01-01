@@ -349,3 +349,12 @@ def testAnimalsInAlleWoerterAndHome(client: FlaskClient, appModule: ModuleType) 
     assert 'href="/quizes/animals"' in client.get("/").get_data(as_text=True)
     with appModule.app.test_request_context():
         assert appModule.cardLabel(appModule.quizCards("animals")[0]).split()[0] in ("der", "die", "das")
+
+
+def testColorsAreTheStandardOnes(appModule: ModuleType) -> None:
+    import content_seed
+    import db
+
+    stored = {r["german"]: r["hex"] for r in db.query("SELECT german, hex FROM colors")}
+    assert stored == {german: hexColor for german, _, _, hexColor, _ in content_seed.COLORS}
+    assert stored["Rot"] == "#FF0000" and stored["Gold"] == "#D4AF37"

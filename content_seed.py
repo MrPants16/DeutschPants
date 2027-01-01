@@ -353,27 +353,29 @@ CASE_SENTENCES_MORE = [
 
 
 # Farben quiz (migrations.py step "seed_colors"): (German, other accepted answers, English,
-# hex shown on the card, level). The card shows only the colour, so look-alikes accept each
+# hex shown on the card, level). Standard colours (mostly the CSS/web colours: Rot = #FF0000,
+# Gold = metallic #D4AF37, so it isn't mistaken for Gelb); migrations.py step "color_hex_standard"
+# updates databases seeded earlier. The card shows only the colour, so look-alikes accept each
 # other's names (Lila/Violett, Rosa/Magenta). "ß" also matches "ss", a leading "das" is ignored.
 COLORS = [
-    ("Blau", "", "Blue", "#0078D5", "A1"),
-    ("Grün", "", "Green", "#62C579", "A1"),
-    ("Gelb", "", "Yellow", "#F8E36E", "A1"),
-    ("Orange", "", "Orange", "#FF992C", "A1"),
-    ("Rot", "", "Red", "#EF6060", "A1"),
-    ("Rosa", "Pink", "Pink", "#F58CDE", "A1"),
-    ("Lila", "Violett, Purpur", "Purple", "#BD6FE9", "A1"),
-    ("Braun", "", "Brown", "#866D6D", "A1"),
-    ("Weiß", "", "White", "#FCFCFC", "A1"),
+    ("Blau", "", "Blue", "#0000FF", "A1"),
+    ("Grün", "", "Green", "#00A000", "A1"),
+    ("Gelb", "", "Yellow", "#FFFF00", "A1"),
+    ("Orange", "", "Orange", "#FF8000", "A1"),
+    ("Rot", "", "Red", "#FF0000", "A1"),
+    ("Rosa", "Pink", "Pink", "#FFC0CB", "A1"),
+    ("Lila", "Violett, Purpur", "Purple", "#800080", "A1"),
+    ("Braun", "", "Brown", "#8B4513", "A1"),
+    ("Weiß", "", "White", "#FFFFFF", "A1"),
     ("Grau", "", "Gray", "#808080", "A1"),
     ("Schwarz", "", "Black", "#000000", "A1"),
-    ("Türkis", "Petrol, Blaugrün", "Teal", "#7FC9BC", "A2"),
-    ("Dunkelrot", "Weinrot, Bordeaux, Bordeauxrot, Kastanienbraun", "Maroon", "#AF210B", "A2"),
-    ("Magenta", "Pink", "Magenta", "#BA2EA6", "A2"),
-    ("Violett", "Lila", "Violet", "#8874C6", "A2"),
-    ("Gold", "Golden, Goldfarben", "Gold", "#CF9F66", "A2"),
-    ("Beige", "", "Beige", "#E5D5CB", "A2"),
-    ("Cremefarben", "Creme, Cremeweiß", "Cream", "#FDF5E6", "A2"),
+    ("Türkis", "Petrol, Blaugrün", "Teal", "#40E0D0", "A2"),
+    ("Dunkelrot", "Weinrot, Bordeaux, Bordeauxrot, Kastanienbraun", "Maroon", "#8B0000", "A2"),
+    ("Magenta", "Pink", "Magenta", "#FF00FF", "A2"),
+    ("Violett", "Lila", "Violet", "#8F00FF", "A2"),
+    ("Gold", "Golden, Goldfarben", "Gold", "#D4AF37", "A2"),
+    ("Beige", "", "Beige", "#DCC7A1", "A2"),
+    ("Cremefarben", "Creme, Cremeweiß", "Cream", "#FFFDD0", "A2"),
 ]
 
 

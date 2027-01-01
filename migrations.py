@@ -241,6 +241,13 @@ def migrate() -> None:
                 (german, alternatives, english, hexColor, level),
             )
         markDone("seed_colors")
+    # One-off: the first colours were soft designer shades; use the standard colours instead
+    if not stepDone("color_hex_standard"):
+        import content_seed as c
+
+        for german, _, _, hexColor, _ in c.COLORS:
+            execute("UPDATE colors SET hex = %s WHERE german = %s", (hexColor, german))
+        markDone("color_hex_standard")
 
     # 10. Tiere quiz: a picture of an animal, type its German name (with or without the article)
     execute(
