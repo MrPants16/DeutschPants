@@ -1,0 +1,35 @@
+/* Tiere quiz: the animal picture on the card */
+.card-front.animal-question {
+    font-size: 1.4rem;
+}
+
+.animal-picture {
+    display: block;
+    width: 180px;
+    height: 180px;
+    object-fit: contain; /* photos keep their shape if the drawings are swapped for photos */
+    margin: 0.5rem auto 1rem;
+    padding: 1rem;
+    box-sizing: border-box;
+    background: var(--white);
+    border-radius: 16px;
+    border: 1px solid rgba(0, 0, 0, 0.15);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.picture-credit {
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.picture-credit a {
+    color: var(--text-soft);
+}
+
+@media (max-width: 480px) {
+    .animal-picture {
+        width: 140px;
+        height: 140px;
+    }
+}

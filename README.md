@@ -1,7 +1,7 @@
 # DeutschPants
 
 A small website for learning German: flash-card quizzes (sentences, der/die/das, verbs,
-plurals, cases, word order, listening, colours, numbers and times), a daily 10-card session
+plurals, cases, word order, listening, colours, animals, numbers and times), a daily 10-card session
 ("Heute lernen"), progress charts, grammar cheat sheets from A1 to B2 and a DeepL translator.
 Anyone can practise; an account saves your confidence for every card.
 
@@ -91,6 +91,7 @@ replaced by a fake, so the tests never use your DeepL characters.
 | `german.py` | German helpers: numbers and times in words, answer normalising, sentence splitting |
 | `content_seed.py` | Starter words, nouns, verbs and case sentences (A1 to B2) |
 | `templates/`, `static/` | Jinja pages and partials, CSS, one JS file per quiz (`base.js` wires up `data-action` buttons) |
+| `static/img/animals/` | Tiere pictures (Twemoji, CC-BY 4.0: credit on the Tiere page; see `CREDITS.txt` there to swap in photos) |
 | `tests/` | pytest suite |
 
 Code style: functions and variables are camelCase, classes TitleCase, constants UPPER_CASE.

@@ -1,0 +1,7 @@
+Animal pictures: Twemoji (https://github.com/jdecked/twemoji), (c) Twitter, Inc. and
+other contributors, licensed CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Stored here unchanged, renamed tier-01.svg ... tier-25.svg (order of ANIMALS in content_seed.py).
+
+To use photos instead: put them in this folder and change the image column of the
+animals table (or the file name in content_seed.py for a new database). Any .svg, .jpg,
+.png or .webp works. Update the credit on templates/quizes/animals.html.

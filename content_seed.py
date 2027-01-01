@@ -375,3 +375,35 @@ COLORS = [
     ("Beige", "", "Beige", "#E5D5CB", "A2"),
     ("Cremefarben", "Creme, Cremeweiß", "Cream", "#FDF5E6", "A2"),
 ]
+
+
+# Tiere quiz (migrations.py step "seed_animals"): (word, article, other accepted answers,
+# English, picture in static/img/animals/, level). Pictures: Twemoji, CC-BY 4.0 (see CREDITS.txt).
+# The files have neutral names so the page can't give the answer away.
+ANIMALS = [
+    ("Hund", "der", "", "dog", "tier-01.svg", "A1"),
+    ("Katze", "die", "", "cat", "tier-02.svg", "A1"),
+    ("Pferd", "das", "", "horse", "tier-03.svg", "A1"),
+    ("Kuh", "die", "", "cow", "tier-04.svg", "A1"),
+    ("Schwein", "das", "", "pig", "tier-05.svg", "A1"),
+    ("Vogel", "der", "", "bird", "tier-06.svg", "A1"),
+    ("Fisch", "der", "", "fish", "tier-07.svg", "A1"),
+    ("Maus", "die", "", "mouse", "tier-08.svg", "A1"),
+    ("Schaf", "das", "", "sheep", "tier-09.svg", "A1"),
+    ("Hase", "der", "das Kaninchen", "rabbit", "tier-10.svg", "A1"),
+    ("Huhn", "das", "die Henne", "chicken", "tier-11.svg", "A2"),
+    ("Ente", "die", "", "duck", "tier-12.svg", "A2"),
+    ("Bär", "der", "", "bear", "tier-13.svg", "A2"),
+    ("Löwe", "der", "", "lion", "tier-14.svg", "A2"),
+    ("Affe", "der", "", "monkey", "tier-15.svg", "A2"),
+    ("Schildkröte", "die", "", "turtle", "tier-16.svg", "B1"),
+    ("Schmetterling", "der", "", "butterfly", "tier-17.svg", "B1"),
+    ("Eichhörnchen", "das", "", "squirrel", "tier-18.svg", "B1"),
+    ("Igel", "der", "", "hedgehog", "tier-19.svg", "B1"),
+    ("Fledermaus", "die", "", "bat", "tier-20.svg", "B1"),
+    ("Eule", "die", "", "owl", "tier-21.svg", "B1"),
+    ("Fuchs", "der", "", "fox", "tier-22.svg", "B1"),
+    ("Biene", "die", "", "bee", "tier-23.svg", "B1"),
+    ("Schnecke", "die", "", "snail", "tier-24.svg", "B1"),
+    ("Ziege", "die", "", "goat", "tier-25.svg", "B1"),
+]

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "partials/grammar_sheet.html" import grammarSheet with context %}
+{% from "partials/typed_card.html" import typedCard %}
+
+{% block title %}Tiere | DeutschPants{% endblock %}
+
+{% block css %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/cards.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/translate.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/animals.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/grammar.css') }}">
+{% endblock %}
+
+{% block main %}
+    <h2 class="page-title">Tiere</h2>
+
+    {% call typedCard(word, url_for('nextAnimal'), url_for('checkAnimal'), frontField="prompt",
+                       frontClass="animal-question", placeholder="der / die / das ...",
+                       empty="No animals yet.") %}
+        {# The animal to name. animals.js swaps the picture for each new card. #}
+        <img class="animal-picture" id="animal-picture" alt="Ein Tier"
+             src="{{ url_for('static', filename='img/animals/' + word.image) }}">
+    {% endcall %}
+
+    <section class="cheat-sheet">
+        <h3 class="cheat-title">Spickzettel</h3>
+        <div class="cheat-box">
+            <p class="cheat-intro">Learn every animal <b>with its article</b>. You can type just the noun,
+                but if you type an article it has to be the right one.</p>
+            <div class="table-wrap">
+                <table class="cheat-table">
+                    <thead><tr><th>Hint</th><th>Usually</th><th>Examples</th></tr></thead>
+                    <tbody>
+                        <tr><td class="hl">-e</td><td>die (feminine)</td><td>die Katze, die Ente, die Biene</td></tr>
+                        <tr><td class="hl">-e for male animals and people</td><td>der (masculine)</td><td>der Löwe, der Affe, der Hase</td></tr>
+                        <tr><td class="hl">-chen, -lein</td><td>always das</td><td>das Eichhörnchen, das Kätzchen</td></tr>
+                        <tr><td class="hl">young animals</td><td>often das</td><td>das Kalb, das Fohlen, das Küken</td></tr>
+                        <tr><td class="hl">compound nouns</td><td>the last part decides</td><td>die Maus &rarr; die Fledermaus</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="rhythm">Male and female: <i>der Hund / die Hündin</i>, <i>der Kater / die Katze</i>, <i>der Löwe / die Löwin</i>.</p>
+        </div>
+    </section>
+
+    {% include "partials/umlauts.html" %}
+
+    {{ grammarSheet(["kein_nicht", "adjective_endings"], level=word.level if word else none) }}
+
+    <p class="picture-credit">Animal pictures: <a href="https://github.com/jdecked/twemoji">Twemoji</a>,
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC-BY 4.0</a>.</p>
+{% endblock %}
+
+{% block js %}
+    <script src="{{ url_for('static', filename='js/cards.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/translate.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/animals.js') }}"></script>
+{% endblock %}

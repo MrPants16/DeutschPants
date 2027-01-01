@@ -242,6 +242,31 @@ def migrate() -> None:
             )
         markDone("seed_colors")
 
+    # 10. Tiere quiz: a picture of an animal, type its German name (with or without the article)
+    execute(
+        f"""
+        CREATE TABLE IF NOT EXISTS animals (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            word VARCHAR(50) NOT NULL UNIQUE,                -- e.g. "Hund"
+            article ENUM('der', 'die', 'das') NOT NULL,
+            alternatives VARCHAR(255) NOT NULL DEFAULT '',   -- other accepted answers, e.g. "das Kaninchen"
+            english VARCHAR(50) NOT NULL DEFAULT '',
+            image VARCHAR(100) CHARACTER SET ascii NOT NULL, -- file in static/img/animals/
+            level {levelType}
+        ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
+        """
+    )
+    if not stepDone("seed_animals"):
+        import content_seed as c
+
+        for word, article, alternatives, english, image, level in c.ANIMALS:
+            execute(  # word is UNIQUE, so IGNORE skips ones already there
+                "INSERT IGNORE INTO animals (word, article, alternatives, english, image, level) "
+                "VALUES (%s, %s, %s, %s, %s, %s)",
+                (word, article, alternatives, english.capitalize(), image, level),
+            )
+        markDone("seed_animals")
+
 
 def insertCaseSentences(rows: list[tuple[str, str, str, str, str]]) -> None:
     for sentence, english, case, reason, level in rows:

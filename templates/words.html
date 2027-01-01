@@ -55,6 +55,8 @@
                         <th>Infinitive</th><th>English</th>
                     {% elif t.key == "colors" %}
                         <th>Colour</th><th>German</th><th>English</th>
+                    {% elif t.key == "animals" %}
+                        <th>Picture</th><th>German</th><th>English</th>
                     {% else %}
                         <th>Sentence</th><th>English</th><th>Case</th>
                     {% endif %}
@@ -80,6 +82,10 @@
                         {% elif t.key == "colors" %}
                             <td><span class="color-chip" style="background: {{ row.hex }}" title="{{ row.hex }}"></span></td>
                             <td>{{ row.german }}{% if row.alternatives %} <span class="soft">({{ row.alternatives }})</span>{% endif %}</td>
+                            <td class="soft">{{ row.english }}</td>
+                        {% elif t.key == "animals" %}
+                            <td><img class="animal-chip" src="{{ url_for('static', filename='img/animals/' + row.image) }}" alt=""></td>
+                            <td><span class="article-tag article-{{ row.article }}">{{ row.article }}</span> {{ row.word }}{% if row.alternatives %} <span class="soft">({{ row.alternatives }})</span>{% endif %}</td>
                             <td class="soft">{{ row.english }}</td>
                         {% else %}
                             {% set before, rest = (row.sentence.split("[", 1) + [""])[:2] %}

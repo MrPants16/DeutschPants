@@ -26,14 +26,14 @@ def hungrySentence(appModule: ModuleType) -> dict:
 @pytest.mark.parametrize("path", [
     "/", "/daily", "/progress", "/grammar", "/translator", "/words", "/settings",
     "/quizes/sentences", "/quizes/der", "/quizes/verbs", "/quizes/nouns", "/quizes/translate",
-    "/quizes/order", "/quizes/listen", "/quizes/plural", "/quizes/cases", "/quizes/numbers", "/quizes/which-case", "/quizes/colors",
+    "/quizes/order", "/quizes/listen", "/quizes/plural", "/quizes/cases", "/quizes/numbers", "/quizes/which-case", "/quizes/colors", "/quizes/animals",
 ])
 def testPagesLoad(loggedIn: FlaskClient, path: str) -> None:
     assert loggedIn.get(path).status_code == 200
 
 
 @pytest.mark.parametrize("quiz", ["words", "der", "verbs", "nouns", "translate", "order", "listen",
-                                  "plural", "cases", "which-case", "numbers", "colors"])
+                                  "plural", "cases", "which-case", "numbers", "colors", "animals"])
 def testNextCard(client: FlaskClient, quiz: str) -> None:
     response = client.get(f"/api/{quiz}/next")
     assert response.status_code == 200 and response.is_json
@@ -285,3 +285,67 @@ def testColorsInHeuteLernen(loggedIn: FlaskClient, appModule: ModuleType) -> Non
     assert "/quizes/colors?card=" in response.headers["Location"]
     page = loggedIn.get(response.headers["Location"]).get_data(as_text=True)
     assert "daily-banner" in page and 'id="color-swatch"' in page
+
+
+
+# ----- Tiere -----
+
+def animalId(word: str) -> int:
+    import db
+
+    row = db.queryOne("SELECT id FROM animals WHERE word = %s", (word,))
+    assert row is not None, f"no animal {word!r}"
+    return int(row["id"])
+
+
+def testAnimalLevels(appModule: ModuleType) -> None:
+    import db
+
+    counts = {r["level"]: r["n"] for r in db.query("SELECT level, COUNT(*) AS n FROM animals GROUP BY level")}
+    assert counts == {"A1": 10, "A2": 5, "B1": 10}
+
+
+def testAnimalPicturesExist(appModule: ModuleType) -> None:
+    import db
+    from pathlib import Path
+
+    folder = Path(appModule.app.static_folder or "static") / "img" / "animals"
+    for row in db.query("SELECT word, image FROM animals"):
+        assert (folder / row["image"]).is_file(), row
+        assert row["word"].lower() not in row["image"].lower()  # the file name doesn't give it away
+
+
+def testAnimalCardHidesTheAnswer(client: FlaskClient) -> None:
+    card = jsonOf(client.get("/api/animals/next"))
+    assert card["prompt"] == "Was ist das?" and re.fullmatch(r"tier-\d+\.svg", card["image"])
+    assert "word" not in card and "article" not in card and "english" not in card
+    assert client.get(f"/static/img/animals/{card['image']}").status_code == 200
+
+
+@pytest.mark.parametrize("word, answer, correct", [
+    ("Hund", "Hund", True),
+    ("Hund", "der Hund", True),
+    ("Hund", "Der Hund.", True),
+    ("Hund", "die Hund", False),  # a wrong article is wrong
+    ("Hase", "das Kaninchen", True),
+    ("Hase", "Kaninchen", True),
+    ("Hase", "der Kaninchen", False),
+    ("Bär", "Bar", False),  # umlauts matter
+    ("Eichhörnchen", "das eichhörnchen", True),
+    ("Katze", "Hund", False),
+])
+def testAnimalAnswers(client: FlaskClient, word: str, answer: str, correct: bool) -> None:
+    result = jsonOf(postJson(client, "/api/animals/check", {"id": animalId(word), "answer": answer}))
+    assert result["correct"] is correct
+
+
+def testAnimalFeedback(client: FlaskClient) -> None:
+    result = jsonOf(postJson(client, "/api/animals/check", {"id": animalId("Hase"), "answer": "x"}))
+    assert result["answer_display"] == "der Hase" and result["note"] == "Rabbit (also: das Kaninchen)"
+
+
+def testAnimalsInAlleWoerterAndHome(client: FlaskClient, appModule: ModuleType) -> None:
+    assert "Tiere (Animals)" in client.get("/words").get_data(as_text=True)
+    assert 'href="/quizes/animals"' in client.get("/").get_data(as_text=True)
+    with appModule.app.test_request_context():
+        assert appModule.cardLabel(appModule.quizCards("animals")[0]).split()[0] in ("der", "die", "das")

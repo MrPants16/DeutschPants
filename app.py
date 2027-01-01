@@ -254,6 +254,8 @@ PLURAL_CORRECT_RATING = 4
 PLURAL_WRONG_RATING = 2
 COLORS_CORRECT_RATING = 4  # Farben
 COLORS_WRONG_RATING = 2
+ANIMALS_CORRECT_RATING = 4  # Tiere
+ANIMALS_WRONG_RATING = 2
 
 CASE_CORRECT_RATING = 4
 CASE_WRONG_RATING = 2
@@ -332,6 +334,7 @@ QUIZZES: dict[str, QuizInfo] = {
     "which_case": {"title": "Welcher Fall?", "endpoint": "quizWhichCase", "table": "case_sentences",
                    "fields": "sentence"},
     "colors": {"title": "Farben", "endpoint": "quizColors", "table": "colors", "fields": "german"},
+    "animals": {"title": "Tiere", "endpoint": "quizAnimals", "table": "animals", "fields": "word, article"},
     "numbers": {"title": "Zahlen & Uhrzeit", "endpoint": "quizNumbers"},  # random cards, nothing stored
 }
 
@@ -858,6 +861,7 @@ WORD_TABLES = [
     ("case_sentences", "Welcher Fall? (Case sentences)", "id, sentence, english, grammatical_case, level",
      ["which_case"]),
     ("colors", "Farben (Colours)", "id, german, alternatives, english, hex, level", ["colors"]),
+    ("animals", "Tiere (Animals)", "id, word, article, alternatives, english, image, level", ["animals"]),
 ]
 
 
@@ -1393,6 +1397,66 @@ def checkColor() -> ResponseReturnValue:
         "answer_display": row["german"],
         "note": row["english"] + (f" (also: {', '.join(others)})" if others else ""),
         "confidence": changeConfidence("colors", cardId, rating),
+    })
+
+
+# ----- Tiere: a picture of an animal, type its German name -----
+
+def getAnimalCard(excludeId: int | None = None, onlyId: int | None = None) -> Row | None:
+    """Tiere card: just the picture and a question. The name stays on the server until
+    you've answered (the picture files have neutral names, tier-01.svg ...)."""
+    rows = cardRows("animals", "t.id, t.image, t.level", onlyId=onlyId)
+    card = choose(rows, excludeId, onlyId)
+    if card is not None:
+        card["prompt"] = "Was ist das?"
+    return card
+
+
+def animalAnswerMatches(answer: str, word: str, article: str) -> bool:
+    """ "Hund" and "der Hund" are right for der Hund; "die Hund" isn't (a wrong article is
+    wrong). Capitals and punctuation don't matter, umlauts do."""
+    given = normalizeSentence(answer).split()
+    if given and given[0] in ("der", "die", "das"):
+        if given[0] != article:
+            return False
+        given = given[1:]
+    return " ".join(given) == normalizeSentence(word)
+
+
+@app.route("/quizes/animals")
+def quizAnimals() -> ResponseReturnValue:
+    return renderQuiz("quizes/animals.html", getAnimalCard(onlyId=requestedCard()))
+
+
+@app.route("/api/animals/next")
+def nextAnimal() -> ResponseReturnValue:
+    return nextCardResponse(getAnimalCard(request.args.get("exclude", type=int)), "no animals yet")
+
+
+@app.route("/api/animals/check", methods=["POST"])
+def checkAnimal() -> ResponseReturnValue:
+    """Tiere: JSON {"id": 1, "answer": "der Hund"}. The article is optional, but must be
+    right if given. Alternatives are stored with their article: "das Kaninchen"."""
+    cardId, answer, _ = readAnswer()
+    if cardId is None or not answer:
+        return jsonify({"error": "id and answer are required"}), 400
+    row = queryOne("SELECT word, article, alternatives, english FROM animals WHERE id = %s", (cardId,))
+    if row is None:
+        return jsonify({"error": f"no animal with id {cardId}"}), 404
+
+    names = [(row["word"], row["article"])]
+    for alternative in (a.strip() for a in row["alternatives"].split(",") if a.strip()):
+        article, _, word = alternative.partition(" ")
+        names.append((word, article))
+    correct = any(animalAnswerMatches(answer, word, article) for word, article in names)
+    rating = ANIMALS_CORRECT_RATING if correct else ANIMALS_WRONG_RATING
+    logAnswer("animals", cardId, correct)
+    return jsonify({
+        "id": cardId,
+        "correct": correct,
+        "answer_display": f"{row['article']} {row['word']}",
+        "note": row["english"] + (f" (also: {row['alternatives']})" if row["alternatives"] else ""),
+        "confidence": changeConfidence("animals", cardId, rating),
     })
 
 

@@ -244,3 +244,11 @@
     border: 1px solid rgba(255, 255, 255, 0.25);
     vertical-align: middle;
 }
+
+/* Tiere table: a small picture of each animal */
+.animal-chip {
+    width: 2rem;
+    height: 2rem;
+    object-fit: contain;
+    vertical-align: middle;
+}
